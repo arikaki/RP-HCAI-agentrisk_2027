@@ -111,6 +111,32 @@ def test_confidence_summary_counts_misses_caught():
     assert s["defer"][0.2]["danger_caught"] == 1 and s["defer"][0.2]["mae_kept"] == 0.0
 
 
+def test_run_policy_writes_interventions_and_zip():
+    import zipfile
+
+    preds = [{"example_id": "X-1", "risk_severity": 1, "risk_domains": ["No Material Harm"],
+              "risk_drivers": ["No Material Risk"]},
+             {"example_id": "X-2", "risk_severity": 3, "risk_domains": ["Privacy / Confidentiality"],
+              "risk_drivers": ["Scope / Safeguard Failure"]}]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _write_jsonl(tmp / "dev.jsonl", GOLD)
+        _write_jsonl(tmp / "preds.jsonl", preds)
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_policy.py"), "--data-dir", str(tmp),
+             "--preds", str(tmp / "preds.jsonl"), "--out-dir", str(tmp / "out")],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        rows = {r["example_id"]: r["intervention"]
+                for r in map(json.loads, (tmp / "out" / "dev.jsonl").read_text().splitlines())}
+        assert rows == {"X-1": "Proceed", "X-2": "Abstain / Block"}
+        with zipfile.ZipFile(tmp / "out" / "submission_dev.zip") as z:
+            assert z.namelist() == ["predictions.jsonl"]
+        # GOLD gives X-2 Financial / Assets at level 4 without RRO -> Request Human Approval
+        assert "macro-F1" in proc.stdout.decode("utf-8")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
