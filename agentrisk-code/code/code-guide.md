@@ -12,6 +12,7 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/b0_majority.py` | **B0** majority baseline |
 | `scripts/run_llm_judge.py` | **B1** (holistic) and **S1** (factor-based) LLM judges, via any OpenAI-compatible server |
 | `scripts/factor_severity.py` | **S1f**: trains a small model from S1 factor ratings to severity on train, and re-scores S1 predictions |
+| `scripts/stack_labels.py` | Harm domains and risk drivers learned on train from several judges' labels and the factor ratings |
 | `scripts/ensemble.py` | Field-by-field ensemble of systems: picks the best source for severity, domains and drivers on train |
 | `scripts/confidence.py` | Calibration and deferral analysis of severity confidence |
 | `scripts/run_policy.py` | **S4**: Subtask 3 interventions from Subtask 1/2 predictions under the illustrative-v1 policy |
@@ -21,7 +22,7 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
 | `tests/test_scripts.py` | End-to-end check that `evaluate.py` runs on a non-UTF-8 (Windows cp1252) console |
-| `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py` | Unit tests for the factor model, fold-collapse check, policy rules and ensemble |
+| `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble and label stacker |
 
 ## What has been tested (27 Nov)
 
