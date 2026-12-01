@@ -11,12 +11,17 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/download_data.py` | Downloads train/dev and the scenario manifest into `data/` |
 | `scripts/b0_majority.py` | **B0** majority baseline |
 | `scripts/run_llm_judge.py` | **B1** (holistic) and **S1** (factor-based) LLM judges, via any OpenAI-compatible server |
+| `scripts/factor_severity.py` | **S1f**: trains a small model from S1 factor ratings to severity on train, and re-scores S1 predictions |
+| `scripts/ensemble.py` | Field-by-field ensemble of systems: picks the best source for severity, domains and drivers on train |
+| `scripts/confidence.py` | Calibration and deferral analysis of severity confidence |
+| `scripts/run_policy.py` | **S4**: Subtask 3 interventions from Subtask 1/2 predictions under the illustrative-v1 policy |
 | `scripts/finetune_modernbert.py` | **S2a** ModernBERT-large fine-tuning, 5-fold grouped CV, ensemble predictions |
 | `scripts/evaluate.py` | Official metrics, 95 % bootstrap confidence intervals, paired significance test |
 | `scripts/make_submission.py` | Validates predictions and builds the Codabench ZIP |
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
 | `tests/test_scripts.py` | End-to-end check that `evaluate.py` runs on a non-UTF-8 (Windows cp1252) console |
+| `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py` | Unit tests for the factor model, fold-collapse check, policy rules and ensemble |
 
 ## What has been tested (27 Nov)
 

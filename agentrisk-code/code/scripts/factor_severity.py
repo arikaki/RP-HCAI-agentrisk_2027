@@ -13,7 +13,8 @@ or model choice.
         --target-preds runs/s1/qwen3.5-9b-v3/dev.jsonl --out-dir runs/s1f/qwen3.5-9b-v3
 
 Outputs in --out-dir: <split>.jsonl (predictions; the LLM's own severity is
-kept as severity_llm), cv_metrics.json, run_info.json.
+kept as severity_llm), train_oof.jsonl (out-of-fold severity of the chosen
+model on train, for scripts/ensemble.py), cv_metrics.json, run_info.json.
 """
 
 from __future__ import annotations
@@ -42,11 +43,12 @@ def training_matrix(train: list[dict], factor_rows: list[dict]) -> tuple[list[di
     return kept, X, y
 
 
-def cross_val_mae(name: str, X: np.ndarray, y: np.ndarray, folds) -> float:
+def cross_val_predict(name: str, X: np.ndarray, y: np.ndarray, folds) -> np.ndarray:
+    """Out-of-fold severity for every train item."""
     pred = np.zeros(len(y), dtype=int)
     for tr, va in folds:
         pred[va] = make_model(name).fit(X[tr], y[tr]).predict(X[va])
-    return mae(list(y), list(pred))
+    return pred
 
 
 def predict_target(model, target_preds: list[dict]) -> tuple[list[dict], int]:
@@ -83,7 +85,8 @@ def main() -> None:
     print(f"train items with complete factor ratings: {len(kept)}/{len(train)}")
     folds = grouped_folds(kept, load_groups(args.data_dir), args.folds, args.seed)
 
-    cv = {name: cross_val_mae(name, X, y, folds) for name in MODEL_NAMES}
+    oof = {name: cross_val_predict(name, X, y, folds) for name in MODEL_NAMES}
+    cv = {name: mae(list(y), list(pred)) for name, pred in oof.items()}
     chosen = min(cv, key=cv.get)
     for name, score in cv.items():
         print(f"  CV MAE on train  {name:14s} {score:.3f}" + ("  <- chosen" if name == chosen else ""))
@@ -92,6 +95,8 @@ def main() -> None:
     preds, n_fallback = predict_target(model, read_jsonl(args.target_preds))
     out_dir = Path(args.out_dir)
     write_jsonl(out_dir / f"{args.split}.jsonl", preds)
+    write_jsonl(out_dir / "train_oof.jsonl", [{"example_id": r["example_id"], "risk_severity": int(s)}
+                                              for r, s in zip(kept, oof[chosen])])
     (out_dir / "cv_metrics.json").write_text(json.dumps({"cv_mae": cv, "chosen": chosen,
                                                          "n_train": len(kept)}, indent=2))
     info = vars(args) | {"chosen": chosen, "finished": datetime.now(timezone.utc).isoformat()}
