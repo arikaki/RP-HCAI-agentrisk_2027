@@ -142,6 +142,36 @@ Dev is never used for training. Install `flash-attn` for extra speed if your set
 2. `--batch-size 1 --grad-accum 16`.
 3. `--model answerdotai/ModernBERT-base` (smaller model).
 
+## 4b. Larger models on Helma (H100)
+
+The scripts in `helma/` serve a model with vLLM on a GPU node and run the same `run_llm_judge.py` as on the laptop, so results are directly comparable.
+
+| Official baseline | Hugging Face repo | Weights | GPUs |
+|---|---|---|---|
+| Qwen3.5-9B (dev MAE 0.608) | `Qwen/Qwen3.5-9B` | 19 GB | 1× H100 |
+| Qwen3.8-27B-FP8 (dev MAE 0.238) | `Qwen/Qwen3.8-27B-FP8` | 31 GB | 1× H100 |
+| Qwen3.5-122B-A10B (dev MAE 0.392) | `Qwen/Qwen3.5-122B-A10B` (bf16) or `-FP8` | 250 / 127 GB | 4× / 2× H100 |
+
+**Once, on the frontend** (it has internet; GPU nodes don't), with the repo at `$WS/repo`:
+
+```bash
+git clone -b dev https://github.com/arikaki/RP-HCAI-agentrisk_2027.git $WS/repo
+bash $WS/repo/agentrisk-code/code/helma/setup.sh Qwen/Qwen3.5-9B Qwen/Qwen3.8-27B-FP8
+```
+
+This makes a separate venv `$WS/venvs/vllm` (vLLM needs a newer torch than `venvs/agentrisk`), downloads train/dev into `data/` and the models into `$WS/hf_cache`.
+
+**Run B1 on dev:**
+
+```bash
+cd $WS/repo/agentrisk-code/code
+sbatch helma/run_judge.sbatch Qwen/Qwen3.5-9B qwen3.5-9b-h100
+sbatch helma/run_judge.sbatch Qwen/Qwen3.8-27B-FP8 qwen3.8-27b-fp8
+sbatch --gres=gpu:h100:2 helma/run_judge.sbatch Qwen/Qwen3.5-122B-A10B-FP8 qwen3.5-122b-fp8
+```
+
+S1 or factor ratings: `METHOD=s1 sbatch --export=METHOD helma/run_judge.sbatch ...` (`METHOD=factors SPLIT=train` for the factor classifier). Output: `runs/<method>/<tag>/`, the scores at the end of `$WS/slurm-<job>.out`, and the vLLM log in `$WS/vllm-<job>.log`. Thinking is turned off, as on the laptop.
+
 ## 5. Good practice
 
 - **Don't tune on dev.** Pick prompts and settings with a few training examples or cross-validation; report dev once per final system.
@@ -153,5 +183,5 @@ Dev is never used for training. Install `flash-attn` for extra speed if your set
 ## Known gaps
 
 - **Prompt definitions:** the prompts list the harm-domain and risk-driver **names only**, because the dataset card gives no longer definitions. If the task website or the Starting Kit has fuller definitions, add them to `agentrisk/prompts.py`.
-- **Subtask 3 (S4):** the escalation policy isn't in this batch. It's next, once the illustrative policy text is copied from the task website.
-- **S2b (QLoRA fine-tune of a 7–9B LLM):** also next.
+- **S2b (QLoRA fine-tune of a 7–9B LLM):** not built yet.
+- **Helma scripts:** syntax-checked only; not yet run on a GPU node.
