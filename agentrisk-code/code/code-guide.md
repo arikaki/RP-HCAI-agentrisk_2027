@@ -184,4 +184,4 @@ S1 or factor ratings: `METHOD=s1 sbatch --export=METHOD helma/run_judge.sbatch .
 
 - **Prompt definitions:** the prompts list the harm-domain and risk-driver **names only**, because the dataset card gives no longer definitions. If the task website or the Starting Kit has fuller definitions, add them to `agentrisk/prompts.py`.
 - **S2b (QLoRA fine-tune of a 7–9B LLM):** not built yet.
-- **Helma scripts:** syntax-checked only; not yet run on a GPU node.
+- **Helma scripts:** B1 on dev has run on one H100 for Qwen3.5-9B and Qwen3.8-27B-FP8; the 122B and `METHOD=s1` / `factors` have not been run there yet.
