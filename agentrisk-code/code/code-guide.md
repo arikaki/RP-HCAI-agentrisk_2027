@@ -170,7 +170,9 @@ sbatch helma/run_judge.sbatch Qwen/Qwen3.8-27B-FP8 qwen3.8-27b-fp8
 sbatch --gres=gpu:h100:2 helma/run_judge.sbatch Qwen/Qwen3.5-122B-A10B-FP8 qwen3.5-122b-fp8
 ```
 
-S1 or factor ratings: `METHOD=s1 sbatch --export=METHOD helma/run_judge.sbatch ...` (`METHOD=factors SPLIT=train` for the factor classifier). Output: `runs/<method>/<tag>/`, the scores at the end of `$WS/slurm-<job>.out`, and the vLLM log in `$WS/vllm-<job>.log`. Thinking is turned off, as on the laptop.
+Other settings go through `--export`, for example `sbatch --export=METHOD=factors,SPLIT=train helma/run_judge.sbatch ...` for the factor classifier's training ratings, or `METHOD=s1` for S1. Output: `runs/<method>/<tag>/`, the scores at the end of `$WS/slurm-<job>.out`, and the vLLM log in `$WS/vllm-<job>.log`. Thinking is turned off, as on the laptop.
+
+**Thinking on:** `THINKING=1` lets the model reason before answering (up to 12k answer tokens, temperature 0.6, since greedy decoding can loop while thinking). Give it a separate tag and more time, for example `sbatch --time=08:00:00 --export=THINKING=1,WORKERS=32 helma/run_judge.sbatch <model> <tag>-think`. If a job hits its time limit, submit it again unchanged; finished examples are skipped.
 
 ## 5. Good practice
 

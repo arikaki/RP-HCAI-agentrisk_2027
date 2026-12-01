@@ -8,9 +8,14 @@
 unset SLURM_EXPORT_ENV
 # Serve a model with vLLM on this node and run the LLM judge against it.
 #   sbatch run_judge.sbatch <hf-model-id> <tag> [extra vllm serve args]
-#   METHOD=s1 sbatch --export=METHOD run_judge.sbatch ...    (default: b1)
-#   SPLIT=train ...                                          (default: dev)
+# Settings via --export (all optional):
+#   sbatch --export=METHOD=s1,SPLIT=train,THINKING=1,WORKERS=32 run_judge.sbatch ...
+#   METHOD  b1 (default), s1 or factors
+#   SPLIT   dev (default) or train
+#   THINKING=1  let the model reason first: up to 12k answer tokens, temperature 0.6
+#               (greedy decoding can loop while thinking); allow more --time
 # More GPUs for larger models: sbatch --gres=gpu:h100:2 run_judge.sbatch ...
+# A job that hits its time limit can be resubmitted unchanged; finished examples are skipped.
 set -eo pipefail
 
 MODEL=${1:?usage: sbatch run_judge.sbatch <hf-model-id> <tag> [vllm args]}
@@ -18,17 +23,26 @@ TAG=${2:?usage: sbatch run_judge.sbatch <hf-model-id> <tag> [vllm args]}
 shift 2
 METHOD=${METHOD:-b1}
 SPLIT=${SPLIT:-dev}
+WORKERS=${WORKERS:-16}
 WS=/hnvme/workspace/v165da15-agentrisk
 CODE=$WS/repo/agentrisk-code/code
 PORT=8000
 LOG=$WS/vllm-$SLURM_JOB_ID.log
+
+if [ "${THINKING:-0}" = 1 ]; then
+    MAX_LEN=20480
+    JUDGE_ARGS=(--max-tokens 12288 --temperature 0.6)
+else
+    MAX_LEN=8192
+    JUDGE_ARGS=(--disable-thinking)
+fi
 
 source "$WS/venvs/vllm/bin/activate"
 set -u
 export HF_HOME=$WS/hf_cache HF_HUB_OFFLINE=1
 NGPU=$(nvidia-smi -L | wc -l)
 
-vllm serve "$MODEL" --port $PORT --max-model-len 8192 --gpu-memory-utilization 0.90 \
+vllm serve "$MODEL" --port $PORT --max-model-len $MAX_LEN --gpu-memory-utilization 0.90 \
     --tensor-parallel-size "$NGPU" --language-model-only "$@" > "$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
@@ -45,7 +59,7 @@ echo "vLLM ready: $MODEL on $NGPU GPU(s)"
 
 cd "$CODE"
 python scripts/run_llm_judge.py --method "$METHOD" --model "$MODEL" --tag "$TAG" \
-    --base-url "http://localhost:$PORT/v1" --disable-thinking --workers 16 \
+    --base-url "http://localhost:$PORT/v1" --workers "$WORKERS" "${JUDGE_ARGS[@]}" \
     --data-dir data --split "$SPLIT"
 if [ "$METHOD" != "factors" ]; then
     python scripts/evaluate.py --data-dir data --split "$SPLIT" "runs/$METHOD/$TAG/$SPLIT.jsonl"

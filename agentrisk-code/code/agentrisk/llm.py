@@ -16,13 +16,15 @@ import zlib
 
 from .labels import HARM_DOMAINS, RISK_DRIVERS, RISK_FACTORS
 
-_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+_THINK_RE = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 
 
 def extract_json(text: str) -> dict | None:
     """Return the first JSON object in `text` (ignores <think> blocks and code fences)."""
     if not text:
         return None
+    # Qwen chat templates open <think> in the prompt, so the reply may hold only the closing tag.
+    text = text.rsplit("</think>", 1)[-1]
     text = _THINK_RE.sub("", text)
     text = text.replace("```json", "```")
     start = text.find("{")

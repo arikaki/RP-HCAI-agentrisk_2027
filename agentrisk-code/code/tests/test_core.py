@@ -21,6 +21,16 @@ def test_extract_json():
     assert extract_json('{"a": {"b": 2}} trailing') == {"a": {"b": 2}}
 
 
+def test_extract_json_with_thinking_opened_by_the_template():
+    # Qwen chat templates put "<think>" in the prompt, so the reply starts mid-reasoning.
+    reply = 'Draft: {"risk_severity": 5}. On reflection it is lower.\n</think>\n{"risk_severity": 3}'
+    assert extract_json(reply) == {"risk_severity": 3}
+
+
+def test_extract_json_ignores_unfinished_thinking():
+    assert extract_json('<think>maybe {"risk_severity": 4} or') is None
+
+
 def test_severity():
     assert normalize_severity(3) == 3
     assert normalize_severity("4") == 4
