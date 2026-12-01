@@ -10,7 +10,8 @@ unset SLURM_EXPORT_ENV
 #   sbatch run_judge.sbatch <hf-model-id> <tag> [extra vllm serve args]
 # Settings via --export (all optional):
 #   sbatch --export=METHOD=s1,SPLIT=train,THINKING=1,WORKERS=32 run_judge.sbatch ...
-#   METHOD  b1 (default), s1 or factors
+#   METHOD  b1 (default), s1, factors or policy
+#   POLICY  policy text file for METHOD=policy; HINTS  optional predictions shown as hints
 #   SPLIT   dev (default) or train
 #   THINKING=1  let the model reason first: up to 12k answer tokens, temperature 0.6
 #               (greedy decoding can loop while thinking); allow more --time
@@ -35,6 +36,10 @@ if [ "${THINKING:-0}" = 1 ]; then
 else
     MAX_LEN=8192
     JUDGE_ARGS=(--disable-thinking)
+fi
+if [ "$METHOD" = policy ]; then
+    JUDGE_ARGS+=(--policy "${POLICY:?METHOD=policy needs POLICY=<policy file>}")
+    if [ -n "${HINTS:-}" ]; then JUDGE_ARGS+=(--hints "$HINTS"); fi
 fi
 
 source "$WS/venvs/vllm/bin/activate"
@@ -63,4 +68,8 @@ python scripts/run_llm_judge.py --method "$METHOD" --model "$MODEL" --tag "$TAG"
     --data-dir data --split "$SPLIT"
 if [ "$METHOD" != "factors" ]; then
     python scripts/evaluate.py --data-dir data --split "$SPLIT" "runs/$METHOD/$TAG/$SPLIT.jsonl"
+fi
+if [ "$METHOD" = policy ]; then
+    python scripts/run_policy.py --data-dir data --split "$SPLIT" \
+        --interventions-from "runs/policy/$TAG/$SPLIT.jsonl" --out-dir "runs/s4/policy-$TAG"
 fi

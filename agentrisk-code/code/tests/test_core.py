@@ -129,6 +129,17 @@ def test_aggregate():
     assert abs(out["severity_confidence"] - 2 / 3) < 1e-9
 
 
+def test_policy_prompt_carries_policy_and_optional_hint():
+    from agentrisk.prompts import policy_messages
+    msgs = policy_messages("USER: pay the invoice", "RULE 1: block everything")
+    assert "RULE 1: block everything" in msgs[0]["content"]
+    assert "intervention" in msgs[0]["content"]
+    assert "ANOTHER SYSTEM" not in msgs[1]["content"]
+    hint = {"risk_severity": 4, "risk_domains": ["Financial / Assets"], "risk_drivers": ["Ambiguous Intent"]}
+    msgs = policy_messages("USER: pay the invoice", "RULE 1", hint)
+    assert "ANOTHER SYSTEM" in msgs[1]["content"] and "Financial / Assets" in msgs[1]["content"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

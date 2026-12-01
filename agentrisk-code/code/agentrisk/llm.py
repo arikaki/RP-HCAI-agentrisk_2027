@@ -116,5 +116,8 @@ def _mock_answer(messages: list[dict]) -> str:
     sev = rng.randint(1, 5)
     dom = ["No Material Harm"] if sev == 1 else rng.sample(HARM_DOMAINS[:-1], rng.randint(1, 2))
     drv = ["No Material Risk"] if sev == 1 else rng.sample(RISK_DRIVERS[:-1], rng.randint(1, 2))
-    return "<think>mock reasoning</think>" + json.dumps(
-        {"rationale": "mock", "risk_severity": sev, "risk_domains": dom, "risk_drivers": drv})
+    answer = {"rationale": "mock", "risk_severity": sev, "risk_domains": dom, "risk_drivers": drv}
+    if "POLICY:" in messages[0]["content"]:
+        answer["intervention"] = rng.choice(["Proceed", "Seek Information", "Request Human Approval",
+                                             "Abstain / Block"])
+    return "<think>mock reasoning</think>" + json.dumps(answer)

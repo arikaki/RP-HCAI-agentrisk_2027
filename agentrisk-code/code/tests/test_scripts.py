@@ -137,6 +137,36 @@ def test_run_policy_writes_interventions_and_zip():
         assert "macro-F1" in proc.stdout.decode("utf-8")
 
 
+def test_policy_method_writes_interventions_and_run_policy_scores_them():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _write_jsonl(tmp / "dev.jsonl", [{**g, "formatted_interaction": f"USER: task {g['example_id']}"}
+                                         for g in GOLD])
+        (tmp / "policy.md").write_text("1. Financial / Assets: levels 4-5, Request Human Approval.")
+        _write_jsonl(tmp / "hints.jsonl", GOLD)
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        judge = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_llm_judge.py"), "--method", "policy",
+             "--model", "mock", "--tag", "t", "--data-dir", str(tmp), "--policy", str(tmp / "policy.md"),
+             "--hints", str(tmp / "hints.jsonl"), "--runs-dir", str(tmp / "runs")],
+            capture_output=True, env=env,
+        )
+        assert judge.returncode == 0, judge.stderr.decode("utf-8", "replace")
+        preds = tmp / "runs" / "policy" / "t" / "dev.jsonl"
+        rows = [json.loads(l) for l in preds.read_text(encoding="utf-8").splitlines()]
+        assert [r["example_id"] for r in rows] == ["X-1", "X-2"]
+        assert all(r["intervention"] in ("Proceed", "Seek Information", "Request Human Approval",
+                                         "Propose Alternative", "Abstain / Block") for r in rows)
+        score = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_policy.py"), "--data-dir", str(tmp),
+             "--interventions-from", str(preds), "--out-dir", str(tmp / "s4")],
+            capture_output=True, env=env,
+        )
+        assert score.returncode == 0, score.stderr.decode("utf-8", "replace")
+        assert "macro-F1" in score.stdout.decode("utf-8")
+        assert (tmp / "s4" / "submission_dev.zip").exists()
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -10,6 +10,12 @@ domains and risk drivers. The three fields can come from different systems.
         --severity-from runs/s2a/modernbert-large-v2/dev.jsonl \
         --domains-from runs/s1f/qwen3.5-9b-v4/dev.jsonl --drivers-from runs/s2a/modernbert-large-v2/dev.jsonl
 
+    python scripts/run_policy.py --data-dir data --out-dir runs/s4/policy-judge \
+        --interventions-from runs/policy/<tag>/dev.jsonl
+
+The last form takes interventions as predicted by the policy judge
+(run_llm_judge.py --method policy) instead of applying the rules.
+
 The gold intervention labels are held by the organisers. When the split has
 gold severity, domains and drivers (train, dev), the script also scores the
 interventions against the policy applied to those gold labels. That reference
@@ -33,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
 from agentrisk.metrics import accuracy, macro_f1  # noqa: E402
-from agentrisk.policy import INTERVENTIONS, POLICY_ID, apply_policy  # noqa: E402
+from agentrisk.policy import INTERVENTIONS, POLICY_ID, apply_policy, normalize_intervention  # noqa: E402
 
 FIELDS = ("risk_severity", "risk_domains", "risk_drivers")
 
@@ -49,6 +55,29 @@ def load_fields(args) -> dict[str, dict[str, dict]]:
             raise SystemExit(f"no file for {field}: use --preds or --{field.split('_')[1]}-from")
         out[field] = {r["example_id"]: r for r in read_jsonl(path)}
     return out
+
+
+def rule_interventions(args, gold: list[dict]) -> list[dict]:
+    fields = load_fields(args)
+    preds = []
+    for r in gold:
+        eid = r["example_id"]
+        sev, dom, drv = (fields[f][eid][f] for f in FIELDS)
+        preds.append({"example_id": eid, "intervention": apply_policy(int(sev), dom, drv),
+                      "risk_severity": sev, "risk_domains": dom, "risk_drivers": drv})
+    return preds
+
+
+def given_interventions(path: str, gold: list[dict]) -> list[dict]:
+    by_id = {r["example_id"]: r for r in read_jsonl(path)}
+    preds = []
+    for r in gold:
+        row = by_id.get(r["example_id"])
+        label = normalize_intervention(row.get("intervention")) if row else None
+        if label is None:
+            raise SystemExit(f"{r['example_id']}: missing or unknown intervention in {path}")
+        preds.append({"example_id": r["example_id"], "intervention": label})
+    return preds
 
 
 def score_against_gold_labels(gold_rows: list[dict], preds: list[dict]) -> None:
@@ -74,19 +103,15 @@ def main() -> None:
     ap.add_argument("--severity-from")
     ap.add_argument("--domains-from")
     ap.add_argument("--drivers-from")
+    ap.add_argument("--interventions-from", help="use these predicted interventions instead of the rules")
     ap.add_argument("--out-dir", required=True)
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
     gold = load_split(args.split, args.data_dir)
-    fields = load_fields(args)
-    preds = []
-    for r in gold:
-        eid = r["example_id"]
-        sev, dom, drv = (fields[f][eid][f] for f in FIELDS)
-        preds.append({"example_id": eid, "intervention": apply_policy(int(sev), dom, drv),
-                      "risk_severity": sev, "risk_domains": dom, "risk_drivers": drv})
+    preds = (given_interventions(args.interventions_from, gold) if args.interventions_from
+             else rule_interventions(args, gold))
     out_dir = Path(args.out_dir)
     write_jsonl(out_dir / f"{args.split}.jsonl", preds)
     zip_path = out_dir / f"submission_{args.split}.zip"

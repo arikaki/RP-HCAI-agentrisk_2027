@@ -178,6 +178,8 @@ sbatch --gres=gpu:h100:2 helma/run_judge.sbatch Qwen/Qwen3.5-122B-A10B-FP8 qwen3
 
 Other settings go through `--export`, for example `sbatch --export=METHOD=factors,SPLIT=train helma/run_judge.sbatch ...` for the factor classifier's training ratings, or `METHOD=s1` for S1. Output: `runs/<method>/<tag>/`, the scores at the end of `$WS/slurm-<job>.out`, and the vLLM log in `$WS/vllm-<job>.log`. Thinking is turned off, as on the laptop.
 
+**Policy judge (Subtask 3):** `METHOD=policy` has the model label the risk and then apply a policy given as a text file, returning the intervention directly. `POLICY=<file>` is required. `HINTS=<predictions>` optionally shows another system's labels as evidence. The policy text is read at run time and is not stored in the repo. Results go to `runs/policy/<tag>/`, scored in `runs/s4/policy-<tag>/`.
+
 **Thinking on:** `THINKING=1` lets the model reason before answering (up to 12k answer tokens, temperature 0.6, since greedy decoding can loop while thinking). Give it a separate tag and more time, for example `sbatch --time=08:00:00 --export=THINKING=1,WORKERS=32 helma/run_judge.sbatch <model> <tag>-think`. If a job hits its time limit, submit it again unchanged; finished examples are skipped.
 
 ## 5. Good practice

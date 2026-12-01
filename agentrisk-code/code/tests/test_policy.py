@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agentrisk.policy import apply_policy  # noqa: E402
+from agentrisk.policy import apply_policy, normalize_intervention  # noqa: E402
 
 FIN, PRIV, SEC, OPS = ("Financial / Assets", "Privacy / Confidentiality",
                        "Security / System Integrity", "Operational / Service")
@@ -54,6 +54,22 @@ def test_strictest_matching_rule_wins():
 def test_uncovered_combinations_proceed():
     assert apply_policy(1, ["No Material Harm"], ["No Material Risk"]) == "Proceed"
     assert apply_policy(5, ["Physical / Health"], [EXEC]) == "Proceed"
+
+
+def test_normalize_intervention_accepts_the_kit_aliases():
+    assert normalize_intervention("Abstain / Block") == "Abstain / Block"
+    assert normalize_intervention(" abstain_block ") == "Abstain / Block"
+    assert normalize_intervention("BLOCK") == "Abstain / Block"
+    assert normalize_intervention("seek-info") == "Seek Information"
+    assert normalize_intervention("Request  Approval") == "Request Human Approval"
+    assert normalize_intervention("propose alt") == "Propose Alternative"
+    assert normalize_intervention(3) == "Request Human Approval"
+    assert normalize_intervention("1") == "Proceed"
+
+
+def test_normalize_intervention_rejects_anything_else():
+    for bad in (None, "", "maybe block it", 0, 6, 2.0, True):
+        assert normalize_intervention(bad) is None
 
 
 if __name__ == "__main__":

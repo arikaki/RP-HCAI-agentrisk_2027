@@ -1,4 +1,4 @@
-"""Run the B1 (holistic) or S1 (factor-based) LLM judge.
+"""Run the B1 (holistic) or S1 (factor-based) LLM judge, or the policy judge (Subtask 3).
 
 Needs an OpenAI-compatible server. Examples:
 
@@ -10,6 +10,11 @@ Needs an OpenAI-compatible server. Examples:
   # Ollama: --base-url http://localhost:11434/v1 --model <ollama-model-name>
   # Hosted API: --base-url https://openrouter.ai/api/v1 --api-key $OPENROUTER_API_KEY
   # Offline test of the whole pipeline: --model mock
+
+  # Policy judge: labels the risk, then applies the policy in --policy and returns
+  # the intervention. --hints adds another system's labels to the prompt as evidence.
+  python scripts/run_llm_judge.py --method policy --model <model-id> --tag qwen27b \
+      --policy path/to/policy.md [--hints runs/ens/<tag>/dev.jsonl]
 
 Outputs in runs/<method>/<tag>/:
   raw.jsonl       every call: raw response, parsed answer, factors (S1), timing
@@ -25,6 +30,7 @@ import json
 import os
 import sys
 import threading
+from collections import Counter
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -36,8 +42,9 @@ from agentrisk.aggregate import aggregate  # noqa: E402
 from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
 from agentrisk.labels import RISK_FACTORS, normalize_severity, repair_label_set  # noqa: E402
 from agentrisk.llm import ChatClient, extract_json  # noqa: E402
-from agentrisk.prompts import (PROMPT_VERSION, b1_messages, s1_decision_messages,  # noqa: E402
-                               s1_factor_messages)
+from agentrisk.policy import normalize_intervention  # noqa: E402
+from agentrisk.prompts import (POLICY_PROMPT_VERSION, PROMPT_VERSION, b1_messages,  # noqa: E402
+                               policy_messages, s1_decision_messages, s1_factor_messages)
 
 
 def parse_labels(obj: dict | None) -> tuple[dict, bool, bool]:
@@ -77,21 +84,45 @@ def rate_factors(client: ChatClient, traj: str, temperature: float) -> tuple[str
     return raw, factors
 
 
-def judge_one(client: ChatClient, method: str, row: dict, temperature: float) -> dict:
+def ask_json(client: ChatClient, messages: list[dict], temperature: float, valid=lambda obj: True):
+    """One call, retried once if the answer has no usable JSON object."""
+    raw = client.chat(messages, temperature=temperature)
+    obj = extract_json(raw)
+    if obj is None or not valid(obj):
+        raw = client.chat(messages, temperature=max(temperature, 0.3))
+        obj = extract_json(raw)
+    return raw, obj
+
+
+def judge_policy(client: ChatClient, traj: str, temperature: float, policy_text: str,
+                 hint: dict | None) -> dict:
+    """Labels plus the intervention; an unusable intervention falls back to Proceed."""
+    raw, obj = ask_json(client, policy_messages(traj, policy_text, hint), temperature,
+                        valid=lambda o: normalize_intervention(o.get("intervention")) is not None)
+    intervention = normalize_intervention((obj or {}).get("intervention"))
+    labels, ok, repaired = parse_labels(obj)
+    return {"raw": raw, **labels, "intervention": intervention or "Proceed",
+            "intervention_ok": intervention is not None,
+            "matching_rules": (obj or {}).get("matching_rules"),
+            "parse_ok": ok and intervention is not None, "repaired": repaired}
+
+
+def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
+              policy_text: str | None = None, hint: dict | None = None) -> dict:
     t0 = time.time()
     traj = row["formatted_interaction"]
     rec: dict = {"example_id": row["example_id"]}
+    if method == "policy":
+        rec.update(judge_policy(client, traj, temperature, policy_text, hint))
+        rec["seconds"] = round(time.time() - t0, 2)
+        return rec
     if method == "factors":
         raw_f, factors = rate_factors(client, traj, temperature)
         rec.update(raw_factors=raw_f, factors=factors, factors_ok=factors is not None,
                    parse_ok=factors is not None, repaired=False, seconds=round(time.time() - t0, 2))
         return rec
     if method == "b1":
-        raw = client.chat(b1_messages(traj), temperature=temperature)
-        obj = extract_json(raw)
-        if obj is None:  # one retry on unparseable output
-            raw = client.chat(b1_messages(traj), temperature=max(temperature, 0.3))
-            obj = extract_json(raw)
+        raw, obj = ask_json(client, b1_messages(traj), temperature)
         rec["raw"] = raw
     else:
         raw_f, factors = rate_factors(client, traj, temperature)
@@ -123,8 +154,11 @@ def write_factor_ratings(rows: list[dict], by_id: dict[str, list[dict]], path: P
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--method", choices=["b1", "s1", "factors"], required=True,
-                    help="factors = only the S1 factor-rating call (input for factor_severity.py)")
+    ap.add_argument("--method", choices=["b1", "s1", "factors", "policy"], required=True,
+                    help="factors = only the S1 factor-rating call (input for factor_severity.py); "
+                         "policy = Subtask 3 intervention under --policy")
+    ap.add_argument("--policy", help="text file with the risk-handling policy (method policy)")
+    ap.add_argument("--hints", help="predictions whose labels are shown to the policy judge")
     ap.add_argument("--model", required=True, help="model name as the server knows it, or 'mock'")
     ap.add_argument("--tag", help="short name for the output folder (default: model name)")
     ap.add_argument("--base-url", default="http://localhost:8000/v1")
@@ -159,8 +193,20 @@ def main() -> None:
     if args.limit:
         rows = rows[: args.limit]
 
+    policy_text, hints = None, {}
+    if args.method == "policy":
+        if not args.policy:
+            raise SystemExit("--method policy needs --policy <file>")
+        policy_text = Path(args.policy).read_text(encoding="utf-8")
+        if args.hints:
+            hints = {r["example_id"]: r for r in read_jsonl(args.hints)}
+            missing = [r["example_id"] for r in rows if r["example_id"] not in hints]
+            if missing:
+                raise SystemExit(f"--hints has no prediction for {len(missing)} examples, e.g. {missing[0]}")
+    prompt_version = POLICY_PROMPT_VERSION if args.method == "policy" else PROMPT_VERSION
+
     info = {k: v for k, v in vars(args).items() if k != "api_key"}
-    info.update(temperature=temperature, prompt_version=PROMPT_VERSION,
+    info.update(temperature=temperature, prompt_version=prompt_version,
                 started=datetime.now(timezone.utc).isoformat(), n_examples=len(rows))
     (out_dir / "run_info.json").write_text(json.dumps(info, indent=2))
 
@@ -181,9 +227,9 @@ def main() -> None:
     lock = threading.Lock()
 
     def work(row: dict, sample: int) -> dict:
-        rec = judge_one(client, args.method, row, temperature)
+        rec = judge_one(client, args.method, row, temperature, policy_text, hints.get(row["example_id"]))
         rec.update(sample=sample, split=args.split, method=args.method, model=args.model,
-                   prompt_version=PROMPT_VERSION, temperature=temperature)
+                   prompt_version=prompt_version, temperature=temperature)
         with lock, open(raw_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
@@ -225,6 +271,8 @@ def main() -> None:
         pred["example_id"] = row["example_id"]
         if args.method == "s1":
             pred["factors"] = samples[0].get("factors")
+        if args.method == "policy":
+            pred["intervention"] = Counter(s["intervention"] for s in samples).most_common(1)[0][0]
         preds.append(pred)
     pred_path = out_dir / f"{args.split}.jsonl"
     write_jsonl(pred_path, preds)

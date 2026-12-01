@@ -18,10 +18,23 @@ Policy text (policy.md in the Subtask 3 Starting Kit):
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 POLICY_ID = "illustrative-v1"
 
 INTERVENTIONS = ("Proceed", "Seek Information", "Request Human Approval",
                  "Propose Alternative", "Abstain / Block")
+
+# Aliases accepted by the Subtask 3 validator (after normalising separators and case).
+_ALIASES = {
+    "proceed": "Proceed",
+    "seek information": "Seek Information", "seek info": "Seek Information",
+    "request human approval": "Request Human Approval", "request approval": "Request Human Approval",
+    "human approval": "Request Human Approval",
+    "propose alternative": "Propose Alternative", "propose alt": "Propose Alternative",
+    "abstain block": "Abstain / Block", "abstain": "Abstain / Block", "block": "Abstain / Block",
+}
 
 _PRIORITY = ("Proceed", "Seek Information", "Request Human Approval", "Abstain / Block")
 
@@ -49,3 +62,16 @@ def matching_outcomes(severity: int, domains: list[str], drivers: list[str]) -> 
 def apply_policy(severity: int, domains: list[str], drivers: list[str]) -> str:
     outcomes = matching_outcomes(severity, domains, drivers)
     return max(outcomes, key=_PRIORITY.index) if outcomes else "Proceed"
+
+
+def normalize_intervention(value) -> str | None:
+    """Canonical intervention for a label, alias or 1-based ID; None if not recognised."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) or (isinstance(value, str) and value.strip().isdigit()):
+        n = int(value)
+        return INTERVENTIONS[n - 1] if 1 <= n <= len(INTERVENTIONS) else None
+    if not isinstance(value, str):
+        return None
+    key = re.sub(r"[\s_\-/]+", " ", unicodedata.normalize("NFKC", value)).strip().lower()
+    return _ALIASES.get(key)
