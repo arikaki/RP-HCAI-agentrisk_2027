@@ -32,7 +32,20 @@ def test_severity_options_has_singles_and_pairs():
 
 def test_label_options_only_systems_with_the_field():
     systems = {"a": _rows(x={"risk_severity": 2}), "b": _rows(x={"risk_drivers": ["Ambiguous Intent"]})}
-    assert set(label_options(systems, "risk_drivers")) == {"b"}
+    assert set(label_options(systems, "risk_drivers")) == {"b", "b@1"}
+
+
+def test_label_options_include_first_label_only():
+    systems = {"a": _rows(x={"risk_domains": ["Privacy / Confidentiality", "Security / System Integrity"]})}
+    opts = label_options(systems, "risk_domains")
+    assert opts["a"]["x"] == ["Privacy / Confidentiality", "Security / System Integrity"]
+    assert opts["a@1"]["x"] == ["Privacy / Confidentiality"]
+
+
+def test_combine_supports_first_label_only():
+    systems = {"a": _rows(x={"risk_severity": 3, "risk_domains": ["D1", "D2"], "risk_drivers": ["R1", "R2"]})}
+    out = combine(systems, {"risk_severity": "a", "risk_domains": "a@1", "risk_drivers": "a"}, ["x"])
+    assert out[0]["risk_domains"] == ["D1"] and out[0]["risk_drivers"] == ["R1", "R2"]
 
 
 def test_choose_uses_only_ids_every_option_covers():

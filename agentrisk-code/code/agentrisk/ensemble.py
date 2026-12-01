@@ -3,8 +3,9 @@
 Each system is a map example_id -> prediction row; a system may supply only
 some fields (for example out-of-fold S1f severity on train). Severity options
 are each system alone and the mean of every pair; label options are each
-system that has the field. The option is chosen on train and then applied
-unchanged to the target split.
+system that has the field, as given and cut to its first label ("name@1"),
+since the judges list two labels more often than the gold data has them.
+The option is chosen on train and then applied unchanged to the target split.
 """
 
 from __future__ import annotations
@@ -40,8 +41,13 @@ def severity_options(systems: Systems) -> dict[str, dict[str, int]]:
 
 
 def label_options(systems: Systems, field: str) -> dict[str, dict[str, list[str]]]:
-    options = {name: _field(rows, field) for name, rows in systems.items()}
-    return {name: labels for name, labels in options.items() if labels}
+    options = {}
+    for name, rows in systems.items():
+        labels = _field(rows, field)
+        if labels:
+            options[name] = labels
+            options[f"{name}@1"] = {i: list(v[:1]) for i, v in labels.items()}
+    return options
 
 
 def choose(options: dict[str, dict], gold: dict, metric: Callable[[list, list], float],
@@ -58,11 +64,12 @@ def choose(options: dict[str, dict], gold: dict, metric: Callable[[list, list], 
 def combine(systems: Systems, choice: dict[str, str], ids: list[str]) -> list[dict]:
     """Predictions for `ids`, each field taken from its chosen option."""
     severity = severity_options(systems)[choice[SEVERITY]]
+    labels = {field: label_options(systems, field)[choice[field]] for field in (DOMAINS, DRIVERS)}
     out = []
     for i in ids:
         row = {"example_id": i, SEVERITY: severity.get(i)}
         for field in (DOMAINS, DRIVERS):
-            row[field] = systems[choice[field]].get(i, {}).get(field)
+            row[field] = labels[field].get(i)
         missing = [f for f in FIELDS if row[f] is None]
         if missing:
             raise KeyError(f"{i}: no prediction for {missing}")
