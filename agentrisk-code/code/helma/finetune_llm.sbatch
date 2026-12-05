@@ -24,7 +24,7 @@ MODEL=${MODEL:-Qwen/Qwen3.5-9B}
 TAG=${TAG:-qwen35-9b-qlora}
 SPLIT=${SPLIT:-dev}
 
-source "$WS/venvs/train/bin/activate"
+source "$WS/venvs/vllm/bin/activate"   # helma/setup.sh adds the S2b packages to this venv
 set -u
 export HF_HOME=$WS/hf_cache HF_HUB_OFFLINE=1
 nvidia-smi -L

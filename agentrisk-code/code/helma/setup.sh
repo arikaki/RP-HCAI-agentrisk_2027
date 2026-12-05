@@ -10,9 +10,10 @@ export HF_HOME=$WS/hf_cache
 export UV_CACHE_DIR=$WS/uv_cache
 export PIP_CACHE_DIR=$WS/pip_cache
 
-# vLLM brings its own torch, so it gets a venv separate from venvs/agentrisk.
+# One venv for everything (vLLM judges and S2b fine-tuning), so torch and its CUDA libraries are
+# installed once: the workspace has a file quota (~100k files) and a second torch takes thousands.
 if [ ! -x "$WS/venvs/vllm/bin/python" ]; then
-    "$WS/venvs/agentrisk/bin/python" -m venv "$WS/venvs/vllm"
+    python3 -m venv "$WS/venvs/vllm"
 fi
 source "$WS/venvs/vllm/bin/activate"
 set -u
@@ -29,25 +30,24 @@ for model in "$@"; do
 done
 
 python -c "import vllm, torch; print('vllm', vllm.__version__, '| torch', torch.__version__)"
-set +u
-deactivate
 
-# S2b fine-tuning (finetune_llm.sbatch) gets its own venv, so it cannot break vLLM's pinned packages.
-if [ ! -x "$WS/venvs/train/bin/python" ]; then
-    "$WS/venvs/agentrisk/bin/python" -m venv "$WS/venvs/train"
-fi
-source "$WS/venvs/train/bin/activate"
-set -u
-pip install -q -U pip uv
-# The frontend has no GPU, so "auto" would pick CPU-only torch: name the CUDA build (H100 drivers run cu128).
-uv pip install torch --torch-backend=cu128
-uv pip install "transformers>=5.2" peft bitsandbytes accelerate datasets scikit-learn
-# Fast kernels for Qwen3.5's linear-attention layers; without them transformers uses a much
-# slower PyTorch fallback. causal-conv1d compiles CUDA code, so it may fail on the frontend.
-uv pip install flash-linear-attention
-uv pip install causal-conv1d --no-build-isolation \
-    || echo "WARNING: causal-conv1d not installed; training works but its conv step is slower"
-python -c "import torch, transformers, peft, bitsandbytes; print('train venv: torch', torch.__version__, \
-'(CUDA', torch.version.cuda, ') | transformers', transformers.__version__, '| peft', peft.__version__, \
-'| bitsandbytes', bitsandbytes.__version__)"
-python -c "import sys, torch; sys.exit(None if torch.version.cuda else 'ERROR: train venv has a CPU-only torch')"
+# S2b fine-tuning (finetune_llm.sbatch) needs four more packages. Every package already installed
+# is pinned to its current version (-c), so uv only adds packages and never changes what vLLM runs
+# on; if that is impossible it stops and installs nothing. flash-linear-attention gives fast kernels
+# for Qwen3.5's linear-attention layers. causal-conv1d is left out: it compiles CUDA code, and
+# without it only the small conv step of those layers runs in plain PyTorch.
+CONSTRAINTS=$(mktemp)
+trap 'rm -f "$CONSTRAINTS"' EXIT
+uv pip freeze | grep -v -e '^-e ' -e ' @ ' > "$CONSTRAINTS"
+uv pip install -c "$CONSTRAINTS" "peft>=0.17" "accelerate>=1.0" "bitsandbytes>=0.45" flash-linear-attention
+python - <<'PY'
+import sys
+import bitsandbytes, fla, peft, torch, transformers
+from packaging.version import Version
+print("S2b: torch", torch.__version__, "(CUDA", torch.version.cuda, ") | transformers", transformers.__version__,
+      "| peft", peft.__version__, "| bitsandbytes", bitsandbytes.__version__, "| fla", fla.__version__)
+if not torch.version.cuda:
+    sys.exit("ERROR: torch in venvs/vllm is a CPU-only build")
+if Version(transformers.__version__) < Version("5.2"):
+    sys.exit("ERROR: Qwen3.5 needs transformers>=5.2; upgrading it in venvs/vllm could break vLLM")
+PY

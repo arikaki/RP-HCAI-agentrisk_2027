@@ -167,7 +167,7 @@ git clone -b dev https://github.com/arikaki/RP-HCAI-agentrisk_2027.git $WS/repo
 bash $WS/repo/agentrisk-code/code/helma/setup.sh Qwen/Qwen3.5-9B Qwen/Qwen3.8-27B-FP8
 ```
 
-This makes a separate venv `$WS/venvs/vllm` (vLLM needs a newer torch than `venvs/agentrisk`), downloads train/dev into `data/` and the models into `$WS/hf_cache`.
+This makes one venv, `$WS/venvs/vllm`, for both the vLLM judges and S2b fine-tuning: the S2b packages are added with every installed version pinned, so vLLM is unchanged, and torch exists only once (the workspace has a file quota of about 100k files). It also downloads train/dev into `data/` and the models into `$WS/hf_cache`.
 
 **Run B1 on dev:**
 
