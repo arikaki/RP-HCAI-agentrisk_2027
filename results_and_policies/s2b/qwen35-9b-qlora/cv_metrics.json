@@ -1,0 +1,65 @@
+{
+  "cv_mae": 0.2605633802816901,
+  "cv_jaccard_domains": 0.8576877934272301,
+  "cv_jaccard_drivers": 0.7426643192488263,
+  "parse_failures": 0,
+  "fold_mae_mean": 0.26042539978264245,
+  "fold_mae_std": 0.045761706144513185,
+  "folds": [
+    {
+      "fold": 1,
+      "n_val": 114,
+      "val_mae": 0.2631578947368421,
+      "val_jaccard_domains": 0.8040935672514621,
+      "val_jaccard_drivers": 0.7441520467836257,
+      "parse_failures": 0,
+      "collapsed": false,
+      "loaded": false,
+      "seconds": 700
+    },
+    {
+      "fold": 2,
+      "n_val": 114,
+      "val_mae": 0.2807017543859649,
+      "val_jaccard_domains": 0.8260233918128655,
+      "val_jaccard_drivers": 0.6871345029239766,
+      "parse_failures": 0,
+      "collapsed": false,
+      "loaded": false,
+      "seconds": 691
+    },
+    {
+      "fold": 3,
+      "n_val": 114,
+      "val_mae": 0.3157894736842105,
+      "val_jaccard_domains": 0.8698830409356726,
+      "val_jaccard_drivers": 0.75,
+      "parse_failures": 0,
+      "collapsed": false,
+      "loaded": false,
+      "seconds": 688
+    },
+    {
+      "fold": 4,
+      "n_val": 113,
+      "val_mae": 0.17699115044247787,
+      "val_jaccard_domains": 0.8982300884955752,
+      "val_jaccard_drivers": 0.7684365781710915,
+      "parse_failures": 0,
+      "collapsed": false,
+      "loaded": false,
+      "seconds": 691
+    },
+    {
+      "fold": 5,
+      "n_val": 113,
+      "val_mae": 0.26548672566371684,
+      "val_jaccard_domains": 0.8908554572271387,
+      "val_jaccard_drivers": 0.7640117994100295,
+      "parse_failures": 0,
+      "collapsed": false,
+      "loaded": false,
+      "seconds": 683
+    }
+  ]
+}

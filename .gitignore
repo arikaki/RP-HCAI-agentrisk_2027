@@ -4,6 +4,12 @@ results_and_policies/agentrisk_task3_*/
 # Full model reasoning traces: large, not read by any script
 results_and_policies/**/raw.jsonl
 
+# S2b fold adapters: 173 MB each (over GitHub's 100 MB limit); they stay on Helma for the test split
+results_and_policies/**/adapters/
+
+# S2b smoke test: checks the pipeline, not a result
+results_and_policies/s2b/smoke/
+
 # Python build artefacts
 __pycache__/
 *.pyc
