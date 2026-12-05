@@ -1,6 +1,7 @@
 """Score one or more prediction files against gold labels.
 
-    python scripts/evaluate.py --data-dir data --split dev runs/b0/dev.jsonl runs/b1/qwen9b/dev.jsonl
+    python scripts/evaluate.py --data-dir data --split dev runs/b0/dev.jsonl \
+        ../../results_and_policies/qwen35-9b-b1/dev.jsonl
 
 Prints a Markdown results table (with 95% bootstrap confidence intervals).
 Options:

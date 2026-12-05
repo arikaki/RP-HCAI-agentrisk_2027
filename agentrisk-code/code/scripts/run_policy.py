@@ -11,7 +11,7 @@ domains and risk drivers. The three fields can come from different systems.
         --domains-from runs/s1f/qwen3.5-9b-v4/dev.jsonl --drivers-from runs/s2a/modernbert-large-v2/dev.jsonl
 
     python scripts/run_policy.py --data-dir data --out-dir runs/s4/policy-judge \
-        --interventions-from runs/policy/<tag>/dev.jsonl
+        --interventions-from ../../results_and_policies/<tag>/dev.jsonl
 
 The last form takes interventions as predicted by the policy judge
 (run_llm_judge.py --method policy) instead of applying the rules.

@@ -3,7 +3,7 @@
 Needs prediction files with `severity_confidence` (from run_llm_judge.py with
 --n-samples > 1, or from factor_severity.py).
 
-    python scripts/confidence.py --data-dir data runs/b1/<tag>/dev.jsonl runs/s1f/<tag>/dev.jsonl
+    python scripts/confidence.py --data-dir data ../../results_and_policies/<tag>/dev.jsonl runs/s1f/<tag>/dev.jsonl
 
 Prints, per file: accuracy, mean confidence, expected calibration error (ECE),
 and what happens if the least confident 10/20/30% are handed to a human: the

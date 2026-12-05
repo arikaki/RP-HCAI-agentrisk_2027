@@ -4,9 +4,9 @@ Each --system gives a judge's predictions on train and on the target split;
 --factors-from names the system whose rows carry the S1 factor ratings.
 
     python scripts/stack_labels.py --data-dir data --out-dir runs/stack/27b --factors-from s1-think \
-        --system b1       runs/b1/qwen38-27b-b1-train/train.jsonl         runs/b1/qwen3.8-27b-h100/dev.jsonl \
-        --system b1-think runs/b1/qwen38-27b-think-train/train.jsonl      runs/b1/qwen38-27b-think/dev.jsonl \
-        --system s1-think runs/s1/qwen38-27b-think-s1-train/train.jsonl   runs/s1/qwen38-27b-think-s1/dev.jsonl
+        --system b1       ../../results_and_policies/qwen38-27b-b1-train/train.jsonl        ../../results_and_policies/qwen38-27b-b1/dev.jsonl \
+        --system b1-think ../../results_and_policies/qwen38-27b-think-train/train.jsonl     ../../results_and_policies/qwen38-27b-think/dev.jsonl \
+        --system s1-think ../../results_and_policies/qwen38-27b-think-s1-train/train.jsonl  ../../results_and_policies/qwen38-27b-think-s1/dev.jsonl
 
 The decoding threshold and label count are chosen by grouped cross-validation
 on train; dev is not used. Outputs in --out-dir: train_oof.jsonl (out-of-fold

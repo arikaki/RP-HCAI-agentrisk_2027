@@ -9,8 +9,8 @@ get "No Material Harm" / "No Material Risk". Dev is never used for fitting
 or model choice.
 
     python scripts/factor_severity.py --data-dir data \
-        --train-factors runs/factors/qwen3.5-9b-v3/train.jsonl \
-        --target-preds runs/s1/qwen3.5-9b-v3/dev.jsonl --out-dir runs/s1f/qwen3.5-9b-v3
+        --train-factors ../../results_and_policies/qwen38-27b-factors/train.jsonl \
+        --target-preds ../../results_and_policies/qwen38-27b-s1/dev.jsonl --out-dir runs/s1f/qwen38-27b
 
 Outputs in --out-dir: <split>.jsonl (predictions; the LLM's own severity is
 kept as severity_llm), train_oof.jsonl (out-of-fold severity of the chosen

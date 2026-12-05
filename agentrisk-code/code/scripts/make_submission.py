@@ -1,6 +1,7 @@
 """Turn a prediction file into a Codabench ZIP and validate it.
 
-    python scripts/make_submission.py runs/s1/qwen9b/dev.jsonl --split dev --out submissions/s1_dev.zip
+    python scripts/make_submission.py ../../results_and_policies/qwen38-27b-s1/dev.jsonl --split dev \
+        --out submissions/s1_dev.zip
 
 The ZIP contains `predictions.jsonl` with example_id + risk_severity,
 risk_domains and risk_drivers, so the same file can be uploaded to the

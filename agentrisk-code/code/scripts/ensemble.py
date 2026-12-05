@@ -5,7 +5,8 @@ A system may supply only some fields (S1f's train_oof.jsonl has severity only).
 
     python scripts/ensemble.py --data-dir data --out-dir runs/ens/27b \
         --system s1f      runs/s1f/qwen38-27b/train_oof.jsonl          runs/s1f/qwen38-27b/dev.jsonl \
-        --system b1-think runs/b1/qwen38-27b-think-train/train.jsonl   runs/b1/qwen38-27b-think/dev.jsonl
+        --system b1-think ../../results_and_policies/qwen38-27b-think-train/train.jsonl \
+                          ../../results_and_policies/qwen38-27b-think/dev.jsonl
 
 Severity is chosen by train MAE among each system and the mean of every pair
 (halfway values rounded up); domains and drivers by train mean Jaccard.
