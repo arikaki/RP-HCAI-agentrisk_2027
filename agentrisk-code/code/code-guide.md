@@ -18,12 +18,13 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/run_policy.py` | **S4**: Subtask 3 interventions from Subtask 1/2 predictions under the illustrative-v1 policy |
 | `scripts/policy_uncertainty.py` | S4 under severity uncertainty: the policy at every severity level, weighted by S1f's probabilities, with the decision rule chosen on train |
 | `scripts/finetune_modernbert.py` | **S2a** ModernBERT-large fine-tuning, 5-fold grouped CV, ensemble predictions |
+| `scripts/finetune_llm.py` | **S2b** QLoRA fine-tuning of an LLM (default Qwen3.5-9B) to write the label JSON; 5-fold grouped CV, fold models combined, saved adapters predict new splits. On Helma: `helma/finetune_llm.sbatch` |
 | `scripts/evaluate.py` | Official metrics, 95 % bootstrap confidence intervals, paired significance test |
 | `scripts/make_submission.py` | Validates predictions and builds the Codabench ZIP |
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
 | `tests/test_scripts.py` | End-to-end check that `evaluate.py` runs on a non-UTF-8 (Windows cp1252) console |
-| `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble and label stacker |
+| `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py`, `test_sft.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble, label stacker and S2b training data |
 
 ## What has been tested (27 Nov)
 

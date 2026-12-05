@@ -40,25 +40,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agentrisk.aggregate import aggregate  # noqa: E402
 from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
-from agentrisk.labels import RISK_FACTORS, normalize_severity, repair_label_set  # noqa: E402
+from agentrisk.labels import RISK_FACTORS, normalize_severity, parse_labels  # noqa: E402
 from agentrisk.llm import ChatClient, extract_json  # noqa: E402
 from agentrisk.policy import normalize_intervention  # noqa: E402
 from agentrisk.prompts import (POLICY_PROMPT_VERSION, PROMPT_VERSION, b1_messages,  # noqa: E402
                                policy_messages, s1_decision_messages, s1_factor_messages)
-
-
-def parse_labels(obj: dict | None) -> tuple[dict, bool, bool]:
-    """Turn a parsed JSON answer into valid labels. Returns (labels, parse_ok, repaired)."""
-    if not obj:
-        return {"risk_severity": 1, "risk_domains": ["No Material Harm"],
-                "risk_drivers": ["No Material Risk"]}, False, True
-    sev = normalize_severity(obj.get("risk_severity"))
-    repaired = sev is None
-    sev = sev or 1
-    doms, r1 = repair_label_set(obj.get("risk_domains"), "domains")
-    drvs, r2 = repair_label_set(obj.get("risk_drivers"), "drivers")
-    return {"risk_severity": sev, "risk_domains": doms, "risk_drivers": drvs,
-            "rationale": obj.get("rationale", "")}, True, repaired or r1 or r2
 
 
 def clean_factors(obj: dict | None) -> dict | None:

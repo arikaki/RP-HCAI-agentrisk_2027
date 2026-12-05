@@ -9,6 +9,12 @@ numpy>=1.26
 torch>=2.3
 transformers>=4.48   # ModernBERT support starts at 4.48
 
+# QLoRA fine-tuning of an LLM (S2b, scripts/finetune_llm.py). Qwen3.5 needs transformers>=5.2.
+# On Helma these live in their own venv (helma/setup.sh), with flash-linear-attention for speed.
+peft>=0.17
+bitsandbytes>=0.45   # 4-bit loading; needs a CUDA GPU
+accelerate>=1.0
+
 # Serving a local LLM for B1/S1: install ONE of these separately (not pinned here)
 #   vllm          (Linux / WSL2, fastest batched inference)
 #   ollama        (Windows/macOS/Linux app; https://ollama.com)

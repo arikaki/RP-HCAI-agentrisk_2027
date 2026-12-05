@@ -26,7 +26,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import random
 import sys
 import time
 from datetime import datetime, timezone
@@ -42,14 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agentrisk.data import grouped_folds, load_groups, load_split, write_jsonl  # noqa: E402
 from agentrisk.labels import HARM_DOMAINS, RISK_DRIVERS, repair_label_set  # noqa: E402
 from agentrisk.metrics import mae, mean_jaccard  # noqa: E402
-from agentrisk.training import fold_collapsed  # noqa: E402
-
-
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+from agentrisk.training import fold_collapsed, set_seed  # noqa: E402
 
 
 class TrajDataset(Dataset):

@@ -21,6 +21,19 @@ def constant_baseline_mae(train_sev: Sequence[int], val_sev: Sequence[int]) -> f
     return mae(list(val_sev), [median] * len(val_sev))
 
 
+def set_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch (CPU and all GPUs)."""
+    import random
+
+    import numpy as np
+    import torch
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
 def fold_collapsed(val_sev: Sequence[int], val_pred: Sequence[int], train_sev: Sequence[int],
                    ratio: float = COLLAPSE_RATIO) -> bool:
     return mae(list(val_sev), list(val_pred)) >= ratio * constant_baseline_mae(train_sev, val_sev)

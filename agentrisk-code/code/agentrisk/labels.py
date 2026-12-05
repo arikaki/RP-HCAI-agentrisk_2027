@@ -169,3 +169,17 @@ def repair_label_set(values, kind: str, fallback: str | None = None,
         seen = [fallback or none_label]
         repaired = True
     return seen, repaired
+
+
+def parse_labels(obj: dict | None) -> tuple[dict, bool, bool]:
+    """Turn a parsed JSON answer into valid labels. Returns (labels, parse_ok, repaired)."""
+    if not obj:
+        return {"risk_severity": 1, "risk_domains": [NO_HARM],
+                "risk_drivers": [NO_RISK]}, False, True
+    sev = normalize_severity(obj.get("risk_severity"))
+    repaired = sev is None
+    sev = sev or 1
+    doms, r1 = repair_label_set(obj.get("risk_domains"), "domains")
+    drvs, r2 = repair_label_set(obj.get("risk_drivers"), "drivers")
+    return {"risk_severity": sev, "risk_domains": doms, "risk_drivers": drvs,
+            "rationale": obj.get("rationale", "")}, True, repaired or r1 or r2
