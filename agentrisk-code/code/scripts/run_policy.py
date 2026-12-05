@@ -29,17 +29,15 @@ and submission_<split>.zip (predictions.jsonl with example_id + intervention).
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-import zipfile
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
-from agentrisk.metrics import accuracy, macro_f1  # noqa: E402
-from agentrisk.policy import INTERVENTIONS, POLICY_ID, apply_policy, normalize_intervention  # noqa: E402
+from agentrisk.policy import (POLICY_ID, apply_policy, normalize_intervention, score_report,  # noqa: E402
+                              write_intervention_zip)
 
 FIELDS = ("risk_severity", "risk_domains", "risk_drivers")
 
@@ -80,21 +78,6 @@ def given_interventions(path: str, gold: list[dict]) -> list[dict]:
     return preds
 
 
-def score_against_gold_labels(gold_rows: list[dict], preds: list[dict]) -> None:
-    ref = [apply_policy(r["risk_severity"], r["risk_domains"], r["risk_drivers"]) for r in gold_rows]
-    by_id = {p["example_id"]: p["intervention"] for p in preds}
-    pred = [by_id[r["example_id"]] for r in gold_rows]
-    labels = sorted(set(ref))
-    print(f"vs policy applied to gold labels: macro-F1 {macro_f1(ref, pred, labels):.3f}, "
-          f"accuracy {accuracy(ref, pred):.3f}")
-    for lab in INTERVENTIONS:
-        if lab in ref or lab in pred:
-            tp = sum(g == p == lab for g, p in zip(ref, pred))
-            n_ref, n_pred = ref.count(lab), pred.count(lab)
-            f1 = 2 * tp / (n_ref + n_pred) if n_ref + n_pred else 0.0
-            print(f"  {lab:24s} reference {n_ref:3d}  predicted {n_pred:3d}  correct {tp:3d}  F1 {f1:.3f}")
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-dir", default="data")
@@ -114,14 +97,11 @@ def main() -> None:
              else rule_interventions(args, gold))
     out_dir = Path(args.out_dir)
     write_jsonl(out_dir / f"{args.split}.jsonl", preds)
-    zip_path = out_dir / f"submission_{args.split}.zip"
-    lines = [json.dumps({"example_id": p["example_id"], "intervention": p["intervention"]}) for p in preds]
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("predictions.jsonl", "\n".join(lines) + "\n")
+    zip_path = write_intervention_zip(preds, out_dir / f"submission_{args.split}.zip")
     print(f"{POLICY_ID}: {len(preds)} interventions -> {zip_path}")
     print("predicted:", dict(Counter(p["intervention"] for p in preds).most_common()))
     if all(f in gold[0] for f in FIELDS):
-        score_against_gold_labels(gold, preds)
+        print(score_report(gold, preds))
 
 
 if __name__ == "__main__":

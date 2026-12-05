@@ -16,6 +16,7 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/ensemble.py` | Field-by-field ensemble of systems: picks the best source for severity, domains and drivers on train |
 | `scripts/confidence.py` | Calibration and deferral analysis of severity confidence |
 | `scripts/run_policy.py` | **S4**: Subtask 3 interventions from Subtask 1/2 predictions under the illustrative-v1 policy |
+| `scripts/policy_uncertainty.py` | S4 under severity uncertainty: the policy at every severity level, weighted by S1f's probabilities, with the decision rule chosen on train |
 | `scripts/finetune_modernbert.py` | **S2a** ModernBERT-large fine-tuning, 5-fold grouped CV, ensemble predictions |
 | `scripts/evaluate.py` | Official metrics, 95 % bootstrap confidence intervals, paired significance test |
 | `scripts/make_submission.py` | Validates predictions and builds the Codabench ZIP |

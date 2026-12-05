@@ -16,6 +16,7 @@ from .labels import NO_HARM, NO_RISK, RISK_FACTORS
 
 FACTOR_KEYS = list(RISK_FACTORS)
 MODEL_NAMES = ("logreg-argmax", "logreg-median", "ridge-round")
+SEVERITY_LEVELS = (1, 2, 3, 4, 5)
 
 
 def factor_vector(factors: dict | None) -> list[float] | None:
@@ -57,6 +58,13 @@ class _LogReg:
         conf = probs[np.arange(len(pred)), np.searchsorted(classes, pred)]
         return pred, conf
 
+    def severity_distribution(self, X) -> np.ndarray:
+        """Probability of each severity 1-5 (columns), zero for levels unseen in training."""
+        probs = self.model.predict_proba(X)
+        full = np.zeros((len(probs), len(SEVERITY_LEVELS)))
+        full[:, np.asarray(self.model.classes_, dtype=int) - 1] = probs
+        return full
+
 
 class _RidgeRound:
     def __init__(self):
@@ -71,6 +79,10 @@ class _RidgeRound:
 
     def predict_with_confidence(self, X) -> tuple[np.ndarray, None]:
         return self.predict(X), None
+
+    def severity_distribution(self, X) -> None:
+        """A regression gives no distribution over levels."""
+        return None
 
 
 def make_model(name: str):

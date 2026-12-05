@@ -64,6 +64,19 @@ def test_apply_consistency_does_not_mutate_input():
     assert apply_consistency(risky) == risky
 
 
+def test_severity_distribution_covers_all_five_levels():
+    rng = np.random.default_rng(0)
+    y = rng.choice([1, 3, 4], size=150)
+    X = np.repeat(y[:, None], 7, axis=1) + rng.normal(0, 0.3, size=(150, 7))
+    model = make_model("logreg-argmax").fit(X, y)
+    probs = model.severity_distribution(X[:5])
+    assert probs.shape == (5, 5)
+    assert np.allclose(probs.sum(axis=1), 1.0)
+    assert np.all(probs[:, [1, 4]] == 0)  # levels 2 and 5 never occur in training
+    assert list(probs.argmax(axis=1) + 1) == list(model.predict(X[:5]))
+    assert make_model("ridge-round").fit(X, y).severity_distribution(X[:2]) is None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

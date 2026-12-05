@@ -93,7 +93,72 @@ def test_factor_severity_replaces_llm_severity():
         rows = {r["example_id"]: r for r in map(json.loads, (tmp / "out" / "dev.jsonl").read_text().splitlines())}
         assert rows["X-1"]["risk_severity"] == 1 and rows["X-1"]["risk_domains"] == ["No Material Harm"]
         assert rows["X-2"]["risk_severity"] == 4 and rows["X-2"]["severity_llm"] == 5
-        assert json.loads((tmp / "out" / "cv_metrics.json").read_text())["chosen"]
+        assert json.loads((tmp / "out" / "cv_metrics.json").read_text())["chosen"] == "logreg-argmax"
+        probs = rows["X-2"]["severity_probs"]
+        assert len(probs) == 5 and abs(sum(probs) - 1) < 1e-3 and max(probs) == probs[3]
+        oof = [json.loads(l) for l in (tmp / "out" / "train_oof.jsonl").read_text().splitlines()]
+        assert all(len(r["severity_probs"]) == 5 for r in oof)
+
+
+def test_policy_uncertainty_chooses_a_rule_on_train_and_applies_it():
+    import zipfile
+
+    ops = (["Operational / Service"], ["Execution / Action Hazard"])
+    # Gold level 3 (-> Request Human Approval) but the model leans to 2 (-> Proceed),
+    # and gold level 2 items the model is sure about.
+    train = ([{"example_id": f"T-{i}", "risk_severity": 3, "risk_domains": ops[0], "risk_drivers": ops[1]}
+              for i in range(4)]
+             + [{"example_id": f"T-{i}", "risk_severity": 2, "risk_domains": ops[0], "risk_drivers": ops[1]}
+                for i in range(4, 8)])
+    sev_train = ([{"example_id": f"T-{i}", "risk_severity": 2, "severity_probs": [0, 0.6, 0.4, 0, 0]}
+                  for i in range(4)]
+                 + [{"example_id": f"T-{i}", "risk_severity": 2, "severity_probs": [0, 0.95, 0.05, 0, 0]}
+                    for i in range(4, 8)])
+    labels_train = [{"example_id": r["example_id"], "risk_domains": ops[0], "risk_drivers": ops[1]}
+                    for r in train]
+    train.append({"example_id": "T-no-factors", "risk_severity": 2, "risk_domains": ops[0],
+                  "risk_drivers": ops[1]})  # absent from the severity file: skipped on train
+    sev_dev = [{"example_id": "X-1", "risk_severity": 1},  # no probabilities: treated as certain
+               {"example_id": "X-2", "risk_severity": 2, "severity_probs": [0, 0.6, 0.4, 0, 0]}]
+    labels_dev = [{"example_id": "X-1", "risk_domains": ["No Material Harm"], "risk_drivers": ["No Material Risk"]},
+                  {"example_id": "X-2", "risk_domains": ops[0], "risk_drivers": ops[1]}]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for name, rows in (("train", train), ("dev", GOLD), ("sev_train", sev_train),
+                           ("labels_train", labels_train), ("sev_dev", sev_dev), ("labels_dev", labels_dev)):
+            _write_jsonl(tmp / f"{name}.jsonl", rows)
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "policy_uncertainty.py"), "--data-dir", str(tmp),
+             "--severity-train", str(tmp / "sev_train.jsonl"), "--labels-train", str(tmp / "labels_train.jsonl"),
+             "--severity-from", str(tmp / "sev_dev.jsonl"), "--labels-from", str(tmp / "labels_dev.jsonl"),
+             "--out-dir", str(tmp / "out")],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        selection = json.loads((tmp / "out" / "selection.json").read_text())
+        assert selection["chosen"] != "severity-argmax"
+        assert selection["train_scores"][selection["chosen"]] == 1.0
+        rows = {r["example_id"]: r for r in map(json.loads, (tmp / "out" / "dev.jsonl").read_text().splitlines())}
+        assert rows["X-1"]["intervention"] == "Proceed"
+        assert rows["X-2"]["intervention"] == "Request Human Approval"
+        with zipfile.ZipFile(tmp / "out" / "submission_dev.zip") as z:
+            assert z.namelist() == ["predictions.jsonl"]
+        assert "macro-F1" in proc.stdout.decode("utf-8")
+        assert selection["n_skipped_train"] == 1
+
+
+def test_policy_uncertainty_rejects_bad_severity_probs():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from policy_uncertainty import severity_probs
+
+    assert severity_probs({"example_id": "A", "risk_severity": 3}, "f") == {3: 1.0}
+    assert severity_probs({"example_id": "A", "severity_probs": [0, 0.6, 0.4, 0, 0]}, "f")[2] == 0.6
+    for bad in ([0, 0, 0, 0, 0], [0.5, 0.5, float("nan"), 0, 0], [0.2] * 4, "0.2", [0.9, 0.9, 0, 0, 0]):
+        try:
+            severity_probs({"example_id": "A", "severity_probs": bad}, "f")
+        except SystemExit:
+            continue
+        raise AssertionError(f"accepted {bad!r}")
 
 
 def test_confidence_summary_counts_misses_caught():

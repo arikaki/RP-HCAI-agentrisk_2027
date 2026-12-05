@@ -15,6 +15,9 @@ or model choice.
 Outputs in --out-dir: <split>.jsonl (predictions; the LLM's own severity is
 kept as severity_llm), train_oof.jsonl (out-of-fold severity of the chosen
 model on train, for scripts/ensemble.py), cv_metrics.json, run_info.json.
+When the chosen model is a logistic regression, rows in both prediction files
+also carry severity_probs: the probability of severity 1-5, for
+scripts/policy_uncertainty.py.
 """
 
 from __future__ import annotations
@@ -43,12 +46,23 @@ def training_matrix(train: list[dict], factor_rows: list[dict]) -> tuple[list[di
     return kept, X, y
 
 
-def cross_val_predict(name: str, X: np.ndarray, y: np.ndarray, folds) -> np.ndarray:
-    """Out-of-fold severity for every train item."""
+def cross_val_predict(name: str, X: np.ndarray, y: np.ndarray, folds) -> tuple[np.ndarray, np.ndarray | None]:
+    """Out-of-fold severity for every train item, and its distribution over 1-5 if the model gives one."""
     pred = np.zeros(len(y), dtype=int)
+    probs = np.zeros((len(y), 5))
     for tr, va in folds:
-        pred[va] = make_model(name).fit(X[tr], y[tr]).predict(X[va])
-    return pred
+        model = make_model(name).fit(X[tr], y[tr])
+        pred[va] = model.predict(X[va])
+        dist = model.severity_distribution(X[va])
+        if dist is None:
+            probs = None
+        elif probs is not None:
+            probs[va] = dist
+    return pred, probs
+
+
+def rounded(probs: np.ndarray) -> list[float]:
+    return [round(float(p), 4) for p in probs]
 
 
 def predict_target(model, target_preds: list[dict]) -> tuple[list[dict], int]:
@@ -56,17 +70,29 @@ def predict_target(model, target_preds: list[dict]) -> tuple[list[dict], int]:
     out, n_fallback = [], 0
     for p in target_preds:
         vec = factor_vector(p.get("factors"))
-        conf = None
+        extra = {"severity_confidence": None}
         if vec is None:
             n_fallback += 1
             sev = int(p["risk_severity"])
         else:
             pred, confs = model.predict_with_confidence(np.array([vec]))
             sev = int(pred[0])
-            conf = None if confs is None else round(float(confs[0]), 4)
-        out.append(apply_consistency({**p, "risk_severity": sev, "severity_llm": p["risk_severity"],
-                                      "severity_confidence": conf}))
+            extra["severity_confidence"] = None if confs is None else round(float(confs[0]), 4)
+            dist = model.severity_distribution(np.array([vec]))
+            if dist is not None:
+                extra["severity_probs"] = rounded(dist[0])
+        out.append(apply_consistency({**p, "risk_severity": sev, "severity_llm": p["risk_severity"], **extra}))
     return out, n_fallback
+
+
+def oof_rows(kept: list[dict], pred: np.ndarray, probs: np.ndarray | None) -> list[dict]:
+    rows = []
+    for i, r in enumerate(kept):
+        row = {"example_id": r["example_id"], "risk_severity": int(pred[i])}
+        if probs is not None:
+            row["severity_probs"] = rounded(probs[i])
+        rows.append(row)
+    return rows
 
 
 def main() -> None:
@@ -86,7 +112,7 @@ def main() -> None:
     folds = grouped_folds(kept, load_groups(args.data_dir), args.folds, args.seed)
 
     oof = {name: cross_val_predict(name, X, y, folds) for name in MODEL_NAMES}
-    cv = {name: mae(list(y), list(pred)) for name, pred in oof.items()}
+    cv = {name: mae(list(y), list(pred)) for name, (pred, _) in oof.items()}
     chosen = min(cv, key=cv.get)
     for name, score in cv.items():
         print(f"  CV MAE on train  {name:14s} {score:.3f}" + ("  <- chosen" if name == chosen else ""))
@@ -95,8 +121,7 @@ def main() -> None:
     preds, n_fallback = predict_target(model, read_jsonl(args.target_preds))
     out_dir = Path(args.out_dir)
     write_jsonl(out_dir / f"{args.split}.jsonl", preds)
-    write_jsonl(out_dir / "train_oof.jsonl", [{"example_id": r["example_id"], "risk_severity": int(s)}
-                                              for r, s in zip(kept, oof[chosen])])
+    write_jsonl(out_dir / "train_oof.jsonl", oof_rows(kept, *oof[chosen]))
     (out_dir / "cv_metrics.json").write_text(json.dumps({"cv_mae": cv, "chosen": chosen,
                                                          "n_train": len(kept)}, indent=2))
     info = vars(args) | {"chosen": chosen, "finished": datetime.now(timezone.utc).isoformat()}
