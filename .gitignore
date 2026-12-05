@@ -1,0 +1,9 @@
+# Organiser-provided Task 3 materials: reference only, never commit
+results_and_policies/agentrisk_task3_*/
+
+# Full model reasoning traces: large, not read by any script
+results_and_policies/**/raw.jsonl
+
+# Python build artefacts
+__pycache__/
+*.pyc

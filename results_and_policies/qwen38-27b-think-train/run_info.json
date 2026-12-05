@@ -1,0 +1,22 @@
+{
+  "method": "b1",
+  "model": "Qwen/Qwen3.8-27B-FP8",
+  "tag": "qwen38-27b-think-train",
+  "base_url": "http://localhost:8000/v1",
+  "data_dir": "data",
+  "split": "train",
+  "ids": null,
+  "limit": null,
+  "n_samples": 1,
+  "temperature": 0.6,
+  "max_tokens": 12288,
+  "workers": 32,
+  "disable_thinking": false,
+  "reasoning_effort": null,
+  "json_mode": false,
+  "seed": 13,
+  "runs_dir": "runs",
+  "prompt_version": "v4",
+  "started": "2026-12-01T11:55:33.168806+00:00",
+  "n_examples": 568
+}
