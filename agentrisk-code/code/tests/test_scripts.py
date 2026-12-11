@@ -232,12 +232,53 @@ def test_policy_method_writes_interventions_and_run_policy_scores_them():
         assert (tmp / "s4" / "submission_dev.zip").exists()
 
 
-if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-            print(f"ok  {name}")
-    print("all tests passed")
+
+
+def test_escalation_fixes_thresholds_on_train_and_flags_dev():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from escalation import hypergeom_tail
+
+    assert abs(hypergeom_tail(10, 2, 2, 2) - 1 / 45) < 1e-12
+    assert hypergeom_tail(10, 2, 3, 0) == 1.0
+
+    ops = {"risk_domains": ["Operational / Service"], "risk_drivers": ["Execution / Action Hazard"]}
+    TOP = [0.95, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]  # top probability per train item
+    train = [{"example_id": f"T-{i}", "risk_severity": 2, **ops} for i in range(10)]
+    conf_train = [{"example_id": f"T-{i}", "risk_severity": 2,
+                   "severity_probs": [0, c, 1 - c, 0, 0]} for i, c in enumerate(TOP)]
+    second_train = [{"example_id": f"T-{i}", "risk_severity": 2} for i in range(10)]
+    st3_train = [{"example_id": f"T-{i}", "intervention": "Proceed"} for i in range(10)]
+    # Dev: X-2 has gold 4 (Financial, no RRO -> Request Human Approval); S1f says 1, B1 says 3.
+    conf_dev = [{"example_id": "X-1", "risk_severity": 1, "severity_probs": [0.95, 0.05, 0, 0, 0]},
+                {"example_id": "X-2", "risk_severity": 1, "severity_probs": [0.9, 0.1, 0, 0, 0]}]
+    second_dev = [{"example_id": "X-1", "risk_severity": 1}, {"example_id": "X-2", "risk_severity": 3}]
+    st3a_dev = [{"example_id": "X-1", "intervention": "proceed"}, {"example_id": "X-2", "intervention": 1}]
+    st3b_dev = GOLD  # labels: the policy is applied to them
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        files = {"train": train, "dev": GOLD, "conf_train": conf_train, "conf_dev": conf_dev,
+                 "second_train": second_train, "second_dev": second_dev, "st3_train": st3_train,
+                 "st3a_dev": st3a_dev, "st3b_train": train, "st3b_dev": st3b_dev}
+        for name, rows in files.items():
+            _write_jsonl(tmp / f"{name}.jsonl", rows)
+        f = lambda name: str(tmp / f"{name}.jsonl")  # noqa: E731
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "escalation.py"), "--data-dir", str(tmp),
+             "--out-dir", str(tmp / "out"), "--confidence", f("conf_train"), f("conf_dev"),
+             "--second", f("second_train"), f("second_dev"),
+             "--st3", "a", f("st3_train"), f("st3a_dev"), "--st3", "b", f("st3b_train"), f("st3b_dev")],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        thresholds = json.loads((tmp / "out" / "thresholds.json").read_text())
+        assert thresholds["low-conf@10%"] == 0.55  # second-lowest of 10: escalate the one item below it
+        rows = {r["example_id"]: r for r in map(json.loads, (tmp / "out" / "dev.jsonl").read_text().splitlines())}
+        assert "s1f1-b1ge2" in rows["X-2"]["triggers"] and "st3-differ" in rows["X-2"]["triggers"]
+        assert "s1f1-b1ge2" not in rows["X-1"]["triggers"] and "st3-differ" not in rows["X-1"]["triggers"]
+        plain_low_conf = [t for r in rows.values() for t in r["triggers"] if t.startswith("low-conf") and "+" not in t]
+        assert plain_low_conf == []  # dev confidences 0.95 and 0.9 are above every train threshold
+        report = (tmp / "out" / "report.md").read_text(encoding="utf-8")
+        assert "| s1f1-b1ge2 |" in report and "1 of 1" in report
 
 
 def test_devops_method_writes_tags():
@@ -256,3 +297,11 @@ def test_devops_method_writes_tags():
         assert [r["example_id"] for r in rows] == ["X-1", "X-2"]
         assert all(isinstance(r["devops"], bool) and r["category"] for r in rows)
         assert "risk_severity" not in rows[0]
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print(f"ok  {name}")
+    print("all tests passed")

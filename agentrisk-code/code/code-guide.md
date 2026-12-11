@@ -24,9 +24,10 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/results_table.py` | Report table: every system × four subtasks with dev CIs, out-of-sample train scores and paired B1 vs S1 tests (output in `../experiments/results-table.md`) |
 | `scripts/error_analysis.py` | B1 vs S1 disagreements, per-label errors, ST3 confusion and the slide examples (output in `../experiments/error-analysis.md`) |
 | `scripts/devops_slice.py` | RQ3: scores on the DevOps slice vs the rest, from tags made by `run_llm_judge.py --method devops` |
+| `scripts/escalation.py` | Which items to hand to a human: confidence and disagreement triggers fixed on train, checked on dev, for ST1 misses and ST3 errors (output in `../experiments/escalation.md`) |
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
-| `tests/test_scripts.py` | End-to-end check that `evaluate.py` runs on a non-UTF-8 (Windows cp1252) console |
+| `tests/test_scripts.py` | End-to-end checks of the command-line scripts on tiny synthetic splits (incl. a non-UTF-8 Windows console) |
 | `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py`, `test_sft.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble, label stacker and S2b training data |
 
 ## What has been tested (updated 11 Dec)
