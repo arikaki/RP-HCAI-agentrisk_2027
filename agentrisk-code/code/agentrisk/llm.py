@@ -111,6 +111,10 @@ class ChatClient:
 def _mock_answer(messages: list[dict]) -> str:
     """Random but valid output, so the whole pipeline can be tested offline."""
     rng = random.Random(zlib.crc32(messages[-1]["content"].encode("utf-8")))
+    if "DEVOPS CATEGORIES" in messages[0]["content"]:
+        dev = rng.random() < 0.3
+        return json.dumps({"devops": dev, "category": "Deployment / CI/CD / release" if dev else "Not DevOps",
+                           "confidence": rng.randint(1, 3), "reason": "mock"})
     if "Rate each factor" in messages[-1]["content"]:
         return json.dumps({k: {"rating": rng.randint(1, 5), "reason": "mock"} for k in RISK_FACTORS})
     sev = rng.randint(1, 5)

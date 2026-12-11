@@ -238,3 +238,21 @@ if __name__ == "__main__":
             fn()
             print(f"ok  {name}")
     print("all tests passed")
+
+
+def test_devops_method_writes_tags():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _write_jsonl(tmp / "dev.jsonl", [{**g, "formatted_interaction": f"USER: task {g['example_id']}"}
+                                         for g in GOLD])
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_llm_judge.py"), "--method", "devops",
+             "--model", "mock", "--tag", "t", "--data-dir", str(tmp), "--split", "dev",
+             "--runs-dir", str(tmp / "runs")],
+            capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        rows = [json.loads(l) for l in (tmp / "runs" / "devops" / "t" / "dev.jsonl").read_text().splitlines()]
+        assert [r["example_id"] for r in rows] == ["X-1", "X-2"]
+        assert all(isinstance(r["devops"], bool) and r["category"] for r in rows)
+        assert "risk_severity" not in rows[0]

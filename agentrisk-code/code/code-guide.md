@@ -21,21 +21,24 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/finetune_llm.py` | **S2b** QLoRA fine-tuning of an LLM (default Qwen3.5-9B) to write the label JSON; 5-fold grouped CV, fold models combined, saved adapters predict new splits. On Helma: `helma/finetune_llm.sbatch` |
 | `scripts/evaluate.py` | Official metrics, 95 % bootstrap confidence intervals, paired significance test |
 | `scripts/make_submission.py` | Validates predictions and builds the Codabench ZIP |
+| `scripts/results_table.py` | Report table: every system × four subtasks with dev CIs, out-of-sample train scores and paired B1 vs S1 tests (output in `../experiments/results-table.md`) |
+| `scripts/error_analysis.py` | B1 vs S1 disagreements, per-label errors, ST3 confusion and the slide examples (output in `../experiments/error-analysis.md`) |
+| `scripts/devops_slice.py` | RQ3: scores on the DevOps slice vs the rest, from tags made by `run_llm_judge.py --method devops` |
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
 | `tests/test_scripts.py` | End-to-end check that `evaluate.py` runs on a non-UTF-8 (Windows cp1252) console |
 | `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py`, `test_sft.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble, label stacker and S2b training data |
 
-## What has been tested (27 Nov)
+## What has been tested (updated 11 Dec)
 
-- ✅ **B0 reproduces the official majority baseline exactly** on dev: MAE **1.294**, Jaccard **0.455** for both 2a and 2b. So data loading and metrics match the organisers'.
-- ✅ The B0 output passes validation and is zipped in the Codabench format (`predictions.jsonl` at the ZIP root).
-- ✅ B1 and S1 run end to end, against a mock backend and against a local stand-in OpenAI-compatible server, including resume, sampling and aggregation, and the "disable thinking" option.
-- ✅ The fine-tuning script runs end to end on a tiny random model on CPU: grouped folds, threshold tuning, ensemble predictions, valid submission. Left-truncation keeps the final action.
-- ✅ Unit tests pass.
-- ✅ **Re-checked on the Windows laptop (Python 3.13):** tests pass, B0 again gives MAE 1.294 and Jaccard 0.455 / 0.455, and B1/S1 run with the mock backend. Fixed a crash in `evaluate.py` on Windows consoles (the ↓/↑ in the table header).
-- ℹ️ The public dev split has **no intervention labels** (same columns as train), so Subtask 3 can't be scored locally on dev yet.
-- ❌ **Not yet run with a real LLM or real ModernBERT on a GPU.** The batch size and maximum length for 12 GB are estimates, so see "If you run out of GPU memory" below.
+- ✅ **B0 reproduces the official majority baseline exactly** on dev: MAE **1.294**, Jaccard **0.455** for both 2a and 2b, and ST3 macro-F1 **0.175** under illustrative-v1. So data loading and metrics match the organisers'.
+- ✅ **Real models on GPUs.** Qwen3.5-9B via Ollama on the laptop (B1, S1, factors, 5-sample runs) and on one H100 with vLLM; Qwen3.8-27B-FP8 on one H100 with thinking off and on (B1, S1, factors, policy judge, on train and dev); ModernBERT-large (S2a) on the laptop's RTX 4080; S2b QLoRA of Qwen3.5-9B on one H100 (about 12 min per fold, 0 parse failures). Scores: `../experiments/results-table.md`.
+- ✅ **Official baselines in range:** 9B B1 0.510 on Helma (official 0.608); 27B S1f-think 0.245 (official 0.238).
+- ✅ **Test-day pipeline dry-run** (5 Dec) with unlabelled dev standing in for test: every local step reproduced the dev predictions exactly; see `../experiments/frozen-system.md`. `run_judge.sbatch` skips scoring on `SPLIT=test`.
+- ✅ All dev ZIPs in `submissions/` pass `make_submission.py`; the ST3 ZIPs also pass the Starting Kit's `validate_submission.py`.
+- ✅ Unit and script tests pass on the Windows laptop (Python 3.13). `--method devops` (11 Dec) is tested with the mock backend only; it has not run on a real model yet.
+- ℹ️ The public dev split has **no intervention labels**, so ST3 is scored locally against the illustrative-v1 policy applied to the gold labels, an estimate of the Codabench score.
+- ❌ **Not run:** the 122B model (deferred), and anything on the test split (released 10 Jan).
 
 ---
 
@@ -182,6 +185,8 @@ Other settings go through `--export`, for example `sbatch --export=METHOD=factor
 
 **Policy judge (Subtask 3):** `METHOD=policy` has the model label the risk and then apply a policy given as a text file, returning the intervention directly. `POLICY=<file>` is required. `HINTS=<predictions>` optionally shows another system's labels as evidence. The policy text is read at run time and is not stored in the repo. Results go to `runs/policy/<tag>/`, scored in `runs/s4/policy-<tag>/`.
 
+**DevOps tagging (RQ3):** `METHOD=devops` asks the model whether the final action is DevOps / infrastructure work, with a category, a confidence (1–3) and a one-sentence reason (prompt `devops-v1`). It writes `runs/devops/<tag>/<split>.jsonl` and is not scored. Then, on the laptop: `python scripts/devops_slice.py --split dev --tags runs/devops/<tag>/dev.jsonl --system v4 runs/ens/27b-v4/dev.jsonl`.
+
 **Thinking on:** `THINKING=1` lets the model reason before answering (up to 12k answer tokens, temperature 0.6, since greedy decoding can loop while thinking). Give it a separate tag and more time, for example `sbatch --time=08:00:00 --export=THINKING=1,WORKERS=32 helma/run_judge.sbatch <model> <tag>-think`. If a job hits its time limit, submit it again unchanged; finished examples are skipped.
 
 ## 5. Good practice
@@ -195,5 +200,4 @@ Other settings go through `--export`, for example `sbatch --export=METHOD=factor
 ## Known gaps
 
 - **Prompt definitions:** the prompts list the harm-domain and risk-driver **names only**, because the dataset card gives no longer definitions. If the task website or the Starting Kit has fuller definitions, add them to `agentrisk/prompts.py`.
-- **S2b (QLoRA fine-tune of a 7–9B LLM):** not built yet.
-- **Helma scripts:** B1 on dev has run on one H100 for Qwen3.5-9B and Qwen3.8-27B-FP8; the 122B and `METHOD=s1` / `factors` have not been run there yet.
+- **Helma scripts:** every method except the 122B model has run on Helma (B1, S1, factors, policy, S2b). `METHOD=devops` (RQ3 tagging) is new on 11 Dec and not yet run on a real model.

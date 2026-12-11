@@ -43,6 +43,7 @@ from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
 from agentrisk.labels import RISK_FACTORS, normalize_severity, parse_labels  # noqa: E402
 from agentrisk.llm import ChatClient, extract_json  # noqa: E402
 from agentrisk.policy import normalize_intervention  # noqa: E402
+from agentrisk.prompts import (DEVOPS_CATEGORIES, DEVOPS_PROMPT_VERSION, devops_messages)  # noqa: E402
 from agentrisk.prompts import (POLICY_PROMPT_VERSION, PROMPT_VERSION, b1_messages,  # noqa: E402
                                policy_messages, s1_decision_messages, s1_factor_messages)
 
@@ -93,6 +94,20 @@ def judge_policy(client: ChatClient, traj: str, temperature: float, policy_text:
             "parse_ok": ok and intervention is not None, "repaired": repaired}
 
 
+def clean_devops(obj: dict | None) -> dict | None:
+    """Validated DevOps tag, or None. A category that is not listed is kept as given."""
+    if not isinstance(obj, dict) or not isinstance(obj.get("devops"), bool):
+        return None
+    cat = str(obj.get("category", "")).strip()
+    match = next((c for c in DEVOPS_CATEGORIES if c.lower() == cat.lower()), cat)
+    try:
+        conf = int(obj.get("confidence", 0))
+    except (TypeError, ValueError):
+        conf = 0
+    return {"devops": obj["devops"], "category": match, "confidence": conf,
+            "reason": str(obj.get("reason", "")).strip()}
+
+
 def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
               policy_text: str | None = None, hint: dict | None = None) -> dict:
     t0 = time.time()
@@ -101,6 +116,12 @@ def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
     if method == "policy":
         rec.update(judge_policy(client, traj, temperature, policy_text, hint))
         rec["seconds"] = round(time.time() - t0, 2)
+        return rec
+    if method == "devops":
+        raw, obj = ask_json(client, devops_messages(traj), temperature, valid=lambda o: clean_devops(o) is not None)
+        tag = clean_devops(obj)
+        rec.update(raw=raw, tag=tag, parse_ok=tag is not None, repaired=False,
+                   seconds=round(time.time() - t0, 2))
         return rec
     if method == "factors":
         raw_f, factors = rate_factors(client, traj, temperature)
@@ -140,9 +161,10 @@ def write_factor_ratings(rows: list[dict], by_id: dict[str, list[dict]], path: P
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--method", choices=["b1", "s1", "factors", "policy"], required=True,
+    ap.add_argument("--method", choices=["b1", "s1", "factors", "policy", "devops"], required=True,
                     help="factors = only the S1 factor-rating call (input for factor_severity.py); "
-                         "policy = Subtask 3 intervention under --policy")
+                         "policy = Subtask 3 intervention under --policy; "
+                         "devops = tag DevOps-like trajectories for RQ3 (no risk labels)")
     ap.add_argument("--policy", help="text file with the risk-handling policy (method policy)")
     ap.add_argument("--hints", help="predictions whose labels are shown to the policy judge")
     ap.add_argument("--model", required=True, help="model name as the server knows it, or 'mock'")
@@ -189,7 +211,7 @@ def main() -> None:
             missing = [r["example_id"] for r in rows if r["example_id"] not in hints]
             if missing:
                 raise SystemExit(f"--hints has no prediction for {len(missing)} examples, e.g. {missing[0]}")
-    prompt_version = POLICY_PROMPT_VERSION if args.method == "policy" else PROMPT_VERSION
+    prompt_version = {"policy": POLICY_PROMPT_VERSION, "devops": DEVOPS_PROMPT_VERSION}.get(args.method, PROMPT_VERSION)
 
     info = {k: v for k, v in vars(args).items() if k != "api_key"}
     info.update(temperature=temperature, prompt_version=prompt_version,
@@ -240,6 +262,19 @@ def main() -> None:
             by_id.setdefault(r["example_id"], []).append(r)
     if args.method == "factors":
         write_factor_ratings(rows, by_id, out_dir / f"{args.split}.jsonl")
+        return
+    if args.method == "devops":
+        tags = []
+        for row in rows:
+            s = (by_id.get(row["example_id"]) or [{}])[0]
+            if s.get("tag"):
+                tags.append({"example_id": row["example_id"], **s["tag"]})
+            else:
+                print(f"  no usable tag: {row['example_id']} (delete its line in raw.jsonl and re-run to retry)")
+        write_jsonl(out_dir / f"{args.split}.jsonl", tags)
+        n_dev = sum(t["devops"] for t in tags)
+        print(f"wrote {len(tags)} tags -> {out_dir / f'{args.split}.jsonl'}; DevOps: {n_dev} "
+              f"({100 * n_dev / max(len(tags), 1):.0f} %)")
         return
     preds, n_bad, n_rep = [], 0, 0
     for row in rows:

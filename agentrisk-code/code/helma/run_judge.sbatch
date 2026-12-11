@@ -10,7 +10,7 @@ unset SLURM_EXPORT_ENV
 #   sbatch run_judge.sbatch <hf-model-id> <tag> [extra vllm serve args]
 # Settings via --export (all optional):
 #   sbatch --export=METHOD=s1,SPLIT=train,THINKING=1,WORKERS=32 run_judge.sbatch ...
-#   METHOD  b1 (default), s1, factors or policy
+#   METHOD  b1 (default), s1, factors, policy or devops (RQ3 tagging, not scored)
 #   POLICY  policy text file for METHOD=policy; HINTS  optional predictions shown as hints
 #   SPLIT   dev (default), train or test (test has no gold labels, so it is not scored)
 #   THINKING=1  let the model reason first: up to 12k answer tokens, temperature 0.6
@@ -66,7 +66,7 @@ cd "$CODE"
 python scripts/run_llm_judge.py --method "$METHOD" --model "$MODEL" --tag "$TAG" \
     --base-url "http://localhost:$PORT/v1" --workers "$WORKERS" "${JUDGE_ARGS[@]}" \
     --data-dir data --split "$SPLIT"
-if [ "$METHOD" != "factors" ] && [ "$SPLIT" != test ]; then
+if [ "$METHOD" != "factors" ] && [ "$METHOD" != "devops" ] && [ "$SPLIT" != test ]; then
     python scripts/evaluate.py --data-dir data --split "$SPLIT" "runs/$METHOD/$TAG/$SPLIT.jsonl"
 fi
 if [ "$METHOD" = policy ]; then
