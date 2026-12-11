@@ -9,6 +9,8 @@ CODE=$WS/repo/agentrisk-code/code
 export HF_HOME=$WS/hf_cache
 export UV_CACHE_DIR=$WS/uv_cache
 export PIP_CACHE_DIR=$WS/pip_cache
+# No __pycache__ / .pyc: the workspace has a ~81k file quota and the venv already uses ~71k
+export PYTHONDONTWRITEBYTECODE=1
 
 # One venv for everything (vLLM judges and S2b fine-tuning), so torch and its CUDA libraries are
 # installed once: the workspace has a file quota (~100k files) and a second torch takes thousands.
@@ -17,7 +19,7 @@ if [ ! -x "$WS/venvs/vllm/bin/python" ]; then
 fi
 source "$WS/venvs/vllm/bin/activate"
 set -u
-pip install -q -U pip uv
+pip install -q --no-compile -U pip uv
 # If vLLM reports the Qwen3.5 architecture as unsupported, use the nightly build instead:
 #   uv pip install vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly
 uv pip install vllm --torch-backend=auto

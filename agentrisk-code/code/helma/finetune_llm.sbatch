@@ -27,6 +27,8 @@ SPLIT=${SPLIT:-dev}
 source "$WS/venvs/vllm/bin/activate"   # helma/setup.sh adds the S2b packages to this venv
 set -u
 export HF_HOME=$WS/hf_cache HF_HUB_OFFLINE=1
+# No __pycache__: the workspace has a ~81k file quota and the venv already uses ~71k
+export PYTHONDONTWRITEBYTECODE=1
 nvidia-smi -L
 
 cd "$CODE"

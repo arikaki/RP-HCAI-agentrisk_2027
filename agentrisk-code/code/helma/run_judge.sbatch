@@ -45,6 +45,8 @@ fi
 source "$WS/venvs/vllm/bin/activate"
 set -u
 export HF_HOME=$WS/hf_cache HF_HUB_OFFLINE=1
+# No __pycache__: the workspace has a ~81k file quota and the venv already uses ~71k
+export PYTHONDONTWRITEBYTECODE=1
 NGPU=$(nvidia-smi -L | wc -l)
 
 vllm serve "$MODEL" --port $PORT --max-model-len $MAX_LEN --gpu-memory-utilization 0.90 \
