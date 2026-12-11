@@ -299,6 +299,43 @@ def test_devops_method_writes_tags():
         assert "risk_severity" not in rows[0]
 
 
+def test_devops_tag_without_confidence_is_unknown_not_zero():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from run_llm_judge import clean_devops
+
+    assert clean_devops({"devops": True, "category": "Not DevOps"})["confidence"] is None
+    assert clean_devops({"devops": True, "category": "x", "confidence": "high"})["confidence"] is None
+    assert clean_devops({"devops": True, "category": "x", "confidence": 7})["confidence"] is None
+    assert clean_devops({"devops": True, "category": "x", "confidence": 2})["confidence"] == 2
+
+
+def test_devops_slice_keeps_tags_with_unknown_confidence():
+    """Only a stated low confidence drops a DevOps tag; a missing one (None, or 0 in old files) is kept."""
+    gold = [{**g, "example_id": f"X-{i}"} for i, g in enumerate(GOLD * 3)]  # X-0 .. X-5
+    tags = [
+        {"example_id": "X-0", "devops": True, "confidence": 3},
+        {"example_id": "X-1", "devops": True, "confidence": 1},     # dropped at min 2
+        {"example_id": "X-2", "devops": True, "confidence": None},  # unknown: kept
+        {"example_id": "X-3", "devops": True, "confidence": 0},     # old files: kept
+        {"example_id": "X-4", "devops": False, "confidence": 3},
+        {"example_id": "X-5", "devops": False, "confidence": 0},
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _write_jsonl(tmp / "dev.jsonl", [{**g, "formatted_interaction": "USER: x"} for g in gold])
+        _write_jsonl(tmp / "tags.jsonl", tags)
+        _write_jsonl(tmp / "preds.jsonl", gold)
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "devops_slice.py"), "--data-dir", str(tmp),
+             "--split", "dev", "--tags", str(tmp / "tags.jsonl"), "--min-confidence", "2",
+             "--system", "gold", str(tmp / "preds.jsonl")],
+            capture_output=True,
+        )
+        out = proc.stdout.decode("utf-8", "replace")
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        assert "3 DevOps items, 2 other items" in out
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

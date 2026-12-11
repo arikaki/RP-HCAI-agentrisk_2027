@@ -57,6 +57,13 @@ def perm_p(gold_a, gold_b, pred, n=2000, seed=13) -> float:
     return hits / n
 
 
+def confident_enough(tag: dict, min_confidence: int) -> bool:
+    """Only a stated confidence (1-3) below the minimum drops a tag. A missing one
+    (None, or 0 in files written before 11 Dec) is unknown and kept."""
+    conf = tag.get("confidence")
+    return conf not in (1, 2, 3) or conf >= min_confidence
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-dir", default="data")
@@ -65,6 +72,8 @@ def main() -> None:
     ap.add_argument("--system", nargs=2, action="append", metavar=("NAME", "PREDS"), required=True)
     ap.add_argument("--min-confidence", type=int, default=1)
     args = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):  # the ↓/↑ in the header crash cp1252 consoles
+        sys.stdout.reconfigure(encoding="utf-8")
 
     gold = load_split(args.split, args.data_dir)
     tags = {t["example_id"]: t for f in args.tags for t in read_jsonl(f)}
@@ -72,7 +81,7 @@ def main() -> None:
     if untagged:
         print(f"warning: {len(untagged)} items have no tag and are left out, e.g. {untagged[0]}")
     dev = [g for g in gold if g["example_id"] in tags and tags[g["example_id"]]["devops"]
-           and tags[g["example_id"]].get("confidence", 3) >= args.min_confidence]
+           and confident_enough(tags[g["example_id"]], args.min_confidence)]
     rest = [g for g in gold if g["example_id"] in tags and not tags[g["example_id"]]["devops"]]
     print(f"{args.split}: {len(dev)} DevOps items, {len(rest)} other items "
           f"(min confidence {args.min_confidence})\n")

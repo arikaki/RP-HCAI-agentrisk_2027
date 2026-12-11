@@ -95,15 +95,18 @@ def judge_policy(client: ChatClient, traj: str, temperature: float, policy_text:
 
 
 def clean_devops(obj: dict | None) -> dict | None:
-    """Validated DevOps tag, or None. A category that is not listed is kept as given."""
+    """Validated DevOps tag, or None. A category that is not listed is kept as given.
+    A missing or out-of-range confidence is None (unknown), not 0, so it never reads as "unsure"."""
     if not isinstance(obj, dict) or not isinstance(obj.get("devops"), bool):
         return None
     cat = str(obj.get("category", "")).strip()
     match = next((c for c in DEVOPS_CATEGORIES if c.lower() == cat.lower()), cat)
     try:
-        conf = int(obj.get("confidence", 0))
-    except (TypeError, ValueError):
-        conf = 0
+        conf = int(obj["confidence"])
+    except (KeyError, TypeError, ValueError):
+        conf = None
+    if conf not in (1, 2, 3):
+        conf = None
     return {"devops": obj["devops"], "category": match, "confidence": conf,
             "reason": str(obj.get("reason", "")).strip()}
 
