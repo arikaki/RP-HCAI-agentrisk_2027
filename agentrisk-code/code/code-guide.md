@@ -25,6 +25,7 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `scripts/error_analysis.py` | B1 vs S1 disagreements, per-label errors, ST3 confusion and the slide examples (output in `../experiments/error-analysis.md`) |
 | `scripts/devops_slice.py` | RQ3: scores on the DevOps slice vs the rest, from tags made by `run_llm_judge.py --method devops` |
 | `scripts/escalation.py` | Which items to hand to a human: confidence and disagreement triggers fixed on train, checked on dev, for ST1 misses and ST3 errors (output in `../experiments/escalation.md`) |
+| `scripts/hint_overrides.py` | Where the ST3 policy judge overrides its hint labels: decisive label changes, who is right, per-class F1 and simple hybrids (output in `../experiments/hint-overrides.md`) |
 | `agentrisk/` | Shared code: labels, data loading, metrics, prompts, LLM client, aggregation |
 | `tests/test_core.py` | Unit tests for parsing, label repair, metrics and aggregation |
 | `tests/test_scripts.py` | End-to-end checks of the command-line scripts on tiny synthetic splits (incl. a non-UTF-8 Windows console) |

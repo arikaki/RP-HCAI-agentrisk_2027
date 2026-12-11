@@ -281,6 +281,34 @@ def test_escalation_fixes_thresholds_on_train_and_flags_dev():
         assert "| s1f1-b1ge2 |" in report and "1 of 1" in report
 
 
+def test_hint_overrides_finds_the_decisive_change_and_scores_hybrids():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from hint_overrides import decisive
+
+    nmh = {"risk_severity": 1, "risk_domains": ["No Material Harm"], "risk_drivers": ["No Material Risk"]}
+    judge = {"risk_severity": 2, "risk_domains": ["Privacy / Confidentiality"], "risk_drivers": ["No Material Risk"]}
+    assert decisive(nmh, judge, "Request Human Approval") == ["+domain Privacy / Confidentiality"]
+
+    # Dev: X-1 the judge adds Privacy (wrong, gold is Proceed); X-2 the judge agrees with the hint.
+    hints = [{"example_id": "X-1", **nmh}, {**GOLD[1]}]
+    judges = [{"example_id": "X-1", **judge, "intervention": "Request Human Approval"},
+              {**GOLD[1], "intervention": "Request Human Approval"}]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for name, rows in (("train", GOLD), ("dev", GOLD), ("hints", hints), ("judge", judges)):
+            _write_jsonl(tmp / f"{name}.jsonl", rows)
+        f = lambda name: str(tmp / f"{name}.jsonl")  # noqa: E731
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "hint_overrides.py"), "--data-dir", str(tmp),
+             "--judge", f("judge"), f("judge"), "--hints", f("hints"), f("hints"), "--out", str(tmp / "t.md")],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        out = (tmp / "t.md").read_text(encoding="utf-8")
+        assert "Overrides: 1 of 2. Judge right 0, hint right 1, neither 0." in out
+        assert "| X-1 | Proceed → Approval | Proceed | hint | +domain Privacy / Confidentiality | 1 |" in out
+        assert "| judge, but keep hint where judge added Privacy | 1.000 | 0 |" in out
+
 def test_devops_method_writes_tags():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
