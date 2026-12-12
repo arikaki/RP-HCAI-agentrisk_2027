@@ -154,6 +154,18 @@ def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
     return rec
 
 
+def count_repairs(samples: list[dict]) -> tuple[int, int]:
+    """(answers with repaired labels, answers with repaired JSON escapes), worked out again from
+    the raw text because a record's "repaired" flag covers both. One answer can need both."""
+    n_labels = n_escapes = 0
+    for s in samples:
+        obj, escapes = parse_json(s["raw"])
+        _, ok, labels = parse_labels(obj)
+        n_labels += ok and labels
+        n_escapes += escapes
+    return n_labels, n_escapes
+
+
 def write_factor_ratings(rows: list[dict], by_id: dict[str, list[dict]], path: Path) -> None:
     out = [{"example_id": r["example_id"], "factors": by_id[r["example_id"]][0]["factors"]}
            for r in rows if r["example_id"] in by_id]
@@ -279,14 +291,16 @@ def main() -> None:
         print(f"wrote {len(tags)} tags -> {out_dir / f'{args.split}.jsonl'}; DevOps: {n_dev} "
               f"({100 * n_dev / max(len(tags), 1):.0f} %)")
         return
-    preds, n_bad, n_rep = [], 0, 0
+    preds, n_bad, n_labels, n_escapes = [], 0, 0, 0
     for row in rows:
         samples = sorted(by_id.get(row["example_id"], []), key=lambda r: r["sample"])
         if not samples:
             print(f"  missing: {row['example_id']} (re-run the command to retry)")
             continue
         n_bad += sum(not s["parse_ok"] for s in samples)
-        n_rep += sum(s["repaired"] for s in samples)
+        labels, escapes = count_repairs(samples)
+        n_labels += labels
+        n_escapes += escapes
         if len(samples) == 1:
             s = samples[0]
             pred = {k: s[k] for k in ("risk_severity", "risk_domains", "risk_drivers")}
@@ -302,7 +316,7 @@ def main() -> None:
     write_jsonl(pred_path, preds)
     print(f"wrote {len(preds)} predictions -> {pred_path}")
     print(f"unparseable answers: {n_bad} (fell back to severity 1 / No Material ...); "
-          f"answers needing label repair: {n_rep}")
+          f"answers needing label repair: {n_labels}; JSON escape repair: {n_escapes}")
     if len(preds) < len(rows):
         print("Some examples are missing - re-run the same command to fill them in.")
 

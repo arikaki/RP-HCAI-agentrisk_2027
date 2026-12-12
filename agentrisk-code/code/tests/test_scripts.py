@@ -389,6 +389,19 @@ def test_judge_counts_an_escape_repair_as_repaired_without_asking_again():
     assert rec["parse_ok"] and not rec["repaired"]
 
 
+def test_count_repairs_separates_labels_from_escapes():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from run_llm_judge import count_repairs
+
+    tail = '"risk_drivers": ["Scope / Safeguard Failure"]}'
+    fine = r'{"rationale": "He said \"no\".", "risk_severity": 4, "risk_domains": ["Financial / Assets"], ' + tail
+    escape = r'{"rationale": "The user\'s.", "risk_severity": 4, "risk_domains": ["Financial / Assets"], ' + tail
+    label = '{"rationale": "", "risk_severity": 4, "risk_domains": ["Financial / Assets", "made up"], ' + tail
+    both = r'{"rationale": "The user\'s.", "risk_severity": 4, "risk_domains": ["made up"], ' + tail
+    samples = [{"raw": r} for r in (fine, escape, label, both, "no json")]
+    assert count_repairs(samples) == (2, 2)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
