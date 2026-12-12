@@ -1,5 +1,7 @@
 {
   "method": "b1",
+  "policy": null,
+  "hints": null,
   "model": "Qwen/Qwen3.8-27B-FP8",
   "tag": "qwen38-27b-b1",
   "base_url": "http://localhost:8000/v1",
@@ -17,6 +19,6 @@
   "seed": 13,
   "runs_dir": "runs",
   "prompt_version": "v4",
-  "started": "2026-12-01T11:14:01.681838+00:00",
+  "started": "2026-12-12T12:46:38.912104+00:00",
   "n_examples": 143
 }
