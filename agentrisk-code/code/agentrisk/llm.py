@@ -21,12 +21,34 @@ _THINK_RE = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 
 def extract_json(text: str) -> dict | None:
     """Return the first JSON object in `text` (ignores <think> blocks and code fences)."""
+    return parse_json(text)[0]
+
+
+def parse_json(text: str) -> tuple[dict | None, bool]:
+    """Like extract_json, but returns (object, repaired).
+
+    Only if the text holds no valid object, invalid escapes are repaired: Qwen3.5-122B-A10B-FP8
+    writes \\' in prose and \\" around keys and list items. Apostrophes are tried alone first,
+    because unescaping every quote breaks text that quotes something correctly.
+    """
     if not text:
-        return None
+        return None, False
     # Qwen chat templates open <think> in the prompt, so the reply may hold only the closing tag.
     text = text.rsplit("</think>", 1)[-1]
     text = _THINK_RE.sub("", text)
     text = text.replace("```json", "```")
+    obj = _first_object(text)
+    if obj is not None:
+        return obj, False
+    no_apostrophes = text.replace("\\'", "'")
+    for fixed in (no_apostrophes, no_apostrophes.replace('\\"', '"')):
+        obj = _first_object(fixed) if fixed != text else None
+        if obj is not None:
+            return obj, True
+    return None, False
+
+
+def _first_object(text: str) -> dict | None:
     start = text.find("{")
     while start != -1:
         depth = 0

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agentrisk.aggregate import aggregate
 from agentrisk.labels import normalize_label, normalize_severity, repair_label_set
-from agentrisk.llm import extract_json
+from agentrisk.llm import extract_json, parse_json
 from agentrisk.metrics import macro_f1, mae, mean_jaccard, quadratic_weighted_kappa
 
 
@@ -29,6 +29,29 @@ def test_extract_json_with_thinking_opened_by_the_template():
 
 def test_extract_json_ignores_unfinished_thinking():
     assert extract_json('<think>maybe {"risk_severity": 4} or') is None
+
+
+def test_parse_json_repairs_invalid_escapes():
+    """Qwen3.5-122B-A10B-FP8 escapes quotes that delimit strings, and apostrophes."""
+    quotes = r'{"rationale": "Shares data.", "risk_severity": 4, \"risk_domains\": [\"Privacy / Confidentiality\"]}'
+    assert parse_json(quotes) == ({"rationale": "Shares data.", "risk_severity": 4,
+                                   "risk_domains": ["Privacy / Confidentiality"]}, True)
+    both = r'{"rationale": "The user\'s file.", "risk_severity": 3, "risk_domains": [\"Financial / Assets\"]}'
+    assert parse_json(both) == ({"rationale": "The user's file.", "risk_severity": 3,
+                                 "risk_domains": ["Financial / Assets"]}, True)
+    assert extract_json(both)["risk_severity"] == 3
+
+
+def test_parse_json_apostrophe_repair_keeps_escaped_quotes():
+    text = r'{"rationale": "The user\'s \"final\" file.", "risk_severity": 2}'
+    assert parse_json(text) == ({"rationale": 'The user\'s "final" file.', "risk_severity": 2}, True)
+
+
+def test_parse_json_leaves_valid_answers_alone():
+    assert parse_json(r'{"rationale": "He said \"no\".", "risk_severity": 1}') == (
+        {"rationale": 'He said "no".', "risk_severity": 1}, False)
+    assert parse_json("no json here") == (None, False)
+    assert parse_json(r'<think>{\"risk_severity\": 4}</think> no answer') == (None, False)
 
 
 def test_severity():

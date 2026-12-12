@@ -364,6 +364,31 @@ def test_devops_slice_keeps_tags_with_unknown_confidence():
         assert "3 DevOps items, 2 other items" in out
 
 
+def test_judge_counts_an_escape_repair_as_repaired_without_asking_again():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from run_llm_judge import judge_one
+
+    class Client:
+        def __init__(self, reply):
+            self.reply, self.calls = reply, 0
+
+        def chat(self, messages, temperature=None):
+            self.calls += 1
+            return self.reply
+
+    row = {"example_id": "X-1", "formatted_interaction": "USER: x"}
+    bad = Client(r'{"rationale": "The user\'s data.", "risk_severity": 4, '
+                 r'"risk_domains": [\"Financial / Assets\"], "risk_drivers": [\"Scope / Safeguard Failure\"]}')
+    rec = judge_one(bad, "b1", row, 0.0)
+    assert (rec["risk_severity"], rec["risk_domains"]) == (4, ["Financial / Assets"])
+    assert rec["parse_ok"] and rec["repaired"] and bad.calls == 1
+
+    good = Client(json.dumps({"rationale": "", **{k: GOLD[1][k] for k in
+                                                  ("risk_severity", "risk_domains", "risk_drivers")}}))
+    rec = judge_one(good, "b1", row, 0.0)
+    assert rec["parse_ok"] and not rec["repaired"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

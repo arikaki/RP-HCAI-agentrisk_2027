@@ -183,6 +183,8 @@ sbatch helma/run_judge.sbatch Qwen/Qwen3.8-27B-FP8 qwen3.8-27b-fp8
 sbatch --gres=gpu:h100:2 helma/run_judge.sbatch Qwen/Qwen3.5-122B-A10B-FP8 qwen3.5-122b-fp8
 ```
 
+The 122B has two quirks, both handled in the code. vLLM only starts with `--max-num-seqs 256` (its Mamba cache holds 893 sequences), so `run_judge.sbatch` adds that for any model with `122B` in its name. The model also writes invalid JSON escapes (`\'` in prose, `\"` around keys and list items); `parse_json` in `agentrisk/llm.py` repairs these when the answer doesn't parse as it is, and the answer counts as `repaired`.
+
 Other settings go through `--export`, for example `sbatch --export=METHOD=factors,SPLIT=train helma/run_judge.sbatch ...` for the factor classifier's training ratings, or `METHOD=s1` for S1. Output: `runs/<method>/<tag>/`, the scores at the end of `$WS/slurm-<job>.out`, and the vLLM log in `$WS/vllm-<job>.log`. Thinking is turned off, as on the laptop.
 
 **Policy judge (Subtask 3):** `METHOD=policy` has the model label the risk and then apply a policy given as a text file, returning the intervention directly. `POLICY=<file>` is required. `HINTS=<predictions>` optionally shows another system's labels as evidence. The policy text is read at run time and is not stored in the repo. Results go to `runs/policy/<tag>/`, scored in `runs/s4/policy-<tag>/`.

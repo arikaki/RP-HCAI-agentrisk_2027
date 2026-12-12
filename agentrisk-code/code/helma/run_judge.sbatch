@@ -48,6 +48,9 @@ export HF_HOME=$WS/hf_cache HF_HUB_OFFLINE=1
 # No __pycache__: the workspace has a ~81k file quota and the venv already uses ~71k
 export PYTHONDONTWRITEBYTECODE=1
 NGPU=$(nvidia-smi -L | wc -l)
+# The 122B's Mamba cache holds 893 sequences, below vLLM's default limit, so it won't start without
+# this. Placed before the caller's own arguments, which therefore still override it.
+case "$MODEL" in *122B*) set -- --max-num-seqs 256 "$@" ;; esac
 
 vllm serve "$MODEL" --port $PORT --max-model-len $MAX_LEN --gpu-memory-utilization 0.90 \
     --tensor-parallel-size "$NGPU" --language-model-only "$@" > "$LOG" 2>&1 &

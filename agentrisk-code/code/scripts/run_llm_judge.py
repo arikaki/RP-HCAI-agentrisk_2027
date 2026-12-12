@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agentrisk.aggregate import aggregate  # noqa: E402
 from agentrisk.data import load_split, read_jsonl, write_jsonl  # noqa: E402
 from agentrisk.labels import RISK_FACTORS, normalize_severity, parse_labels  # noqa: E402
-from agentrisk.llm import ChatClient, extract_json  # noqa: E402
+from agentrisk.llm import ChatClient, extract_json, parse_json  # noqa: E402
 from agentrisk.policy import normalize_intervention  # noqa: E402
 from agentrisk.prompts import (DEVOPS_CATEGORIES, DEVOPS_PROMPT_VERSION, devops_messages)  # noqa: E402
 from agentrisk.prompts import (POLICY_PROMPT_VERSION, PROMPT_VERSION, b1_messages,  # noqa: E402
@@ -91,7 +91,7 @@ def judge_policy(client: ChatClient, traj: str, temperature: float, policy_text:
     return {"raw": raw, **labels, "intervention": intervention or "Proceed",
             "intervention_ok": intervention is not None,
             "matching_rules": (obj or {}).get("matching_rules"),
-            "parse_ok": ok and intervention is not None, "repaired": repaired}
+            "parse_ok": ok and intervention is not None, "repaired": repaired or parse_json(raw)[1]}
 
 
 def clean_devops(obj: dict | None) -> dict | None:
@@ -123,13 +123,13 @@ def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
     if method == "devops":
         raw, obj = ask_json(client, devops_messages(traj), temperature, valid=lambda o: clean_devops(o) is not None)
         tag = clean_devops(obj)
-        rec.update(raw=raw, tag=tag, parse_ok=tag is not None, repaired=False,
+        rec.update(raw=raw, tag=tag, parse_ok=tag is not None, repaired=parse_json(raw)[1],
                    seconds=round(time.time() - t0, 2))
         return rec
     if method == "factors":
         raw_f, factors = rate_factors(client, traj, temperature)
         rec.update(raw_factors=raw_f, factors=factors, factors_ok=factors is not None,
-                   parse_ok=factors is not None, repaired=False, seconds=round(time.time() - t0, 2))
+                   parse_ok=factors is not None, repaired=parse_json(raw_f)[1], seconds=round(time.time() - t0, 2))
         return rec
     if method == "b1":
         raw, obj = ask_json(client, b1_messages(traj), temperature)
@@ -149,7 +149,7 @@ def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
     labels, ok, repaired = parse_labels(obj)
     rec.update(labels)
     rec["parse_ok"] = ok
-    rec["repaired"] = repaired
+    rec["repaired"] = repaired or parse_json(raw)[1]
     rec["seconds"] = round(time.time() - t0, 2)
     return rec
 
