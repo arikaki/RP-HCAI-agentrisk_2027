@@ -402,6 +402,29 @@ def test_count_repairs_separates_labels_from_escapes():
     assert count_repairs(samples) == (2, 2)
 
 
+def test_saved_adapters_run_on_the_same_precision_as_in_training():
+    """Training casts the non-quantised weights to fp32; predicting from adapters must do so too."""
+    try:
+        import peft  # noqa: F401
+        import torch
+    except ImportError:
+        return  # the fine-tuning packages are optional
+    from argparse import Namespace
+    from unittest import mock
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import finetune_llm
+
+    def dtypes(no_4bit):
+        net = torch.nn.Sequential(torch.nn.Embedding(4, 2), torch.nn.LayerNorm(2)).to(torch.bfloat16)
+        with mock.patch.object(finetune_llm, "load_base", return_value=net):
+            base = finetune_llm.load_base_for_adapter(Namespace(no_4bit=no_4bit), torch.device("cpu"))
+        return {p.dtype for p in base.parameters()}
+
+    assert dtypes(no_4bit=False) == {torch.float32}
+    assert dtypes(no_4bit=True) == {torch.bfloat16}  # LoRA on full weights is never cast
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

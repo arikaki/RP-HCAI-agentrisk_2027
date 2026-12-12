@@ -90,6 +90,16 @@ def trainable_model(args, device: torch.device):
     return get_peft_model(model, lora)
 
 
+def load_base_for_adapter(args, device: torch.device):
+    """Base weights for a saved adapter, in the precision the adapter was trained and evaluated in:
+    trainable_model casts everything that is not 4-bit (norms, embeddings, output layer) to fp32.
+    Without the same cast here, some greedy answers differ from those given right after training."""
+    from peft import prepare_model_for_kbit_training
+
+    model = load_base(args, device)
+    return model if args.no_4bit else prepare_model_for_kbit_training(model, use_gradient_checkpointing=False)
+
+
 def answer_loss(model, batch: dict) -> torch.Tensor:
     """Mean next-token loss over the answer tokens, computing logits only from the first answer onwards.
 
@@ -261,7 +271,7 @@ def predict_with_adapters(args, target, tokenizer, device, out_dir: Path) -> lis
     per_fold = []
     for path in adapters:
         print(f"  {path.name}: answering {len(target)} {args.target_split} items")
-        model = PeftModel.from_pretrained(load_base(args, device), path)
+        model = PeftModel.from_pretrained(load_base_for_adapter(args, device), path)
         per_fold.append(answer(model, tokenizer, target, args, device))
         del model
         free(device)
