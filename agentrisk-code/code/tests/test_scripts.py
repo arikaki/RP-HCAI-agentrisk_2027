@@ -425,6 +425,39 @@ def test_saved_adapters_run_on_the_same_precision_as_in_training():
     assert dtypes(no_4bit=True) == {torch.bfloat16}  # LoRA on full weights is never cast
 
 
+def test_vote_intervention_takes_the_majority_and_ignores_unusable_answers():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from run_llm_judge import vote_intervention
+
+    def samples(*answers):  # None = no usable intervention, which judge_policy saves as Proceed
+        return [{"intervention": a or "Proceed", "intervention_ok": a is not None} for a in answers]
+
+    block, human = "Abstain / Block", "Request Human Approval"
+    assert vote_intervention(samples("Proceed", block, block, human, block)) == (
+        block, {"Proceed": 1, block: 3, human: 1})
+    assert vote_intervention(samples(human, block, block, human, "Proceed"))[0] == human  # tie: first seen
+    assert vote_intervention(samples(None, None, block)) == (block, {block: 1})
+    assert vote_intervention(samples(None, None)) == ("Proceed", {})
+
+
+def test_policy_judge_with_several_samples_saves_the_votes():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _write_jsonl(tmp / "dev.jsonl", [{**g, "formatted_interaction": "USER: x"} for g in GOLD])
+        (tmp / "policy.md").write_text("Some policy.", encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_llm_judge.py"), "--method", "policy",
+             "--policy", str(tmp / "policy.md"), "--n-samples", "5", "--model", "mock", "--tag", "t",
+             "--data-dir", str(tmp), "--split", "dev", "--runs-dir", str(tmp / "runs")],
+            capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+        out = tmp / "runs" / "policy" / "t"
+        assert len((out / "raw.jsonl").read_text(encoding="utf-8").splitlines()) == 10
+        rows = [json.loads(l) for l in (out / "dev.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert [sum(r["intervention_votes"].values()) for r in rows] == [5, 5]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

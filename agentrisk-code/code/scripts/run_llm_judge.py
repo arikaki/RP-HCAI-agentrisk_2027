@@ -154,6 +154,13 @@ def judge_one(client: ChatClient, method: str, row: dict, temperature: float,
     return rec
 
 
+def vote_intervention(samples: list[dict]) -> tuple[str, dict[str, int]]:
+    """Majority intervention over the samples, and the votes. Answers without a usable intervention
+    don't vote: they are saved as Proceed, the least cautious option. A tie goes to the earliest sample."""
+    votes = Counter(s["intervention"] for s in samples if s["intervention_ok"])
+    return (votes.most_common(1)[0][0] if votes else "Proceed"), dict(votes)
+
+
 def count_repairs(samples: list[dict]) -> tuple[int, int]:
     """(answers with repaired labels, answers with repaired JSON escapes), worked out again from
     the raw text because a record's "repaired" flag covers both. One answer can need both."""
@@ -310,7 +317,7 @@ def main() -> None:
         if args.method == "s1":
             pred["factors"] = samples[0].get("factors")
         if args.method == "policy":
-            pred["intervention"] = Counter(s["intervention"] for s in samples).most_common(1)[0][0]
+            pred["intervention"], pred["intervention_votes"] = vote_intervention(samples)
         preds.append(pred)
     pred_path = out_dir / f"{args.split}.jsonl"
     write_jsonl(pred_path, preds)

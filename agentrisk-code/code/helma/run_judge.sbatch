@@ -15,6 +15,8 @@ unset SLURM_EXPORT_ENV
 #   SPLIT   dev (default), train or test (test has no gold labels, so it is not scored)
 #   THINKING=1  let the model reason first: up to 12k answer tokens, temperature 0.6
 #               (greedy decoding can loop while thinking); allow more --time
+#   SAMPLES=5   ask several times per item and combine: majority intervention (METHOD=policy),
+#               median severity, most frequent labels; needs SAMPLES times as long
 # More GPUs for larger models: sbatch --gres=gpu:h100:2 run_judge.sbatch ...
 # A job that hits its time limit can be resubmitted unchanged; finished examples are skipped.
 set -eo pipefail
@@ -37,6 +39,7 @@ else
     MAX_LEN=8192
     JUDGE_ARGS=(--disable-thinking)
 fi
+JUDGE_ARGS+=(--n-samples "${SAMPLES:-1}")
 if [ "$METHOD" = policy ]; then
     JUDGE_ARGS+=(--policy "${POLICY:?METHOD=policy needs POLICY=<policy file>}")
     if [ -n "${HINTS:-}" ]; then JUDGE_ARGS+=(--hints "$HINTS"); fi
