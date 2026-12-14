@@ -25,7 +25,7 @@ S = [
  ("Label stacker + S2b; severity from S1f-think", "27B + 9B", "stacked", "runs/stack/27b-s2b/dev.jsonl", "runs/stack/27b-s2b/train_oof.jsonl", "rules"),
  ("Ensemble v3 (frozen)", "27B", "field-by-field", "runs/ens/27b-v3/dev.jsonl", "runs/ens/27b-v3/train.jsonl", "rules"),
  ("Ensemble v4 (frozen)", "27B", "field-by-field", "runs/ens/27b-v4/dev.jsonl", "runs/ens/27b-v4/train.jsonl", "rules"),
- ("Ensemble v5 (not frozen)", "27B + 9B", "field-by-field", "runs/ens/27b-v5/dev.jsonl", "runs/ens/27b-v5/train.jsonl", "rules"),
+ ("Ensemble v5 (frozen)", "27B + 9B", "field-by-field", "runs/ens/27b-v5/dev.jsonl", "runs/ens/27b-v5/train.jsonl", "rules"),
  ("Policy judge, no hints (ST3 only)", "Qwen3.8-27B-FP8", "thinking on", "runs/policy/qwen38-27b-policy/dev.jsonl", "runs/policy/qwen38-27b-policy-train/train.jsonl", "given"),
  ("Policy judge + v4 hints (ST3 only, frozen)", "Qwen3.8-27B-FP8", "thinking on", "runs/policy/qwen38-27b-policy-hints/dev.jsonl", "runs/policy/qwen38-27b-policy-hints-train/train.jsonl", "given"),
 ]

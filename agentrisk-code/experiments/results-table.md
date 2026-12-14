@@ -27,7 +27,7 @@
 | Label stacker + S2b; severity from S1f-think | 27B + 9B | stacked | 0.245 [0.175, 0.322] | 0.920 | 0.867 [0.818, 0.909] | 0.760 [0.702, 0.817] | 0.760 [0.512, 0.878] |
 | Ensemble v3 (frozen) | 27B | field-by-field | 0.245 [0.175, 0.322] | 0.920 | 0.825 [0.776, 0.874] | 0.741 [0.685, 0.801] | 0.528 [0.426, 0.614] |
 | Ensemble v4 (frozen) | 27B | field-by-field | 0.245 [0.175, 0.322] | 0.920 | 0.848 [0.797, 0.895] | 0.731 [0.670, 0.793] | 0.551 [0.448, 0.637] |
-| Ensemble v5 (not frozen) | 27B + 9B | field-by-field | 0.245 [0.175, 0.322] | 0.920 | 0.857 [0.807, 0.902] | 0.731 [0.670, 0.793] | 0.689 [0.475, 0.857] |
+| Ensemble v5 (frozen) | 27B + 9B | field-by-field | 0.245 [0.175, 0.322] | 0.920 | 0.857 [0.807, 0.902] | 0.731 [0.670, 0.793] | 0.689 [0.475, 0.857] |
 | Policy judge, no hints (ST3 only) | Qwen3.8-27B-FP8 | thinking on | – | – | – | – | 0.655 [0.454, 0.775] |
 | Policy judge + v4 hints (ST3 only, frozen) | Qwen3.8-27B-FP8 | thinking on | – | – | – | – | 0.725 [0.533, 0.834] |
 
@@ -46,7 +46,7 @@ Official dev baselines for reference: majority MAE 1.294 / Jaccard 0.455 / 0.455
 | Label stacker (B1, B1-think, S1-think); severity from S1f-think | Qwen3.8-27B-FP8 | stacked | 0.252 | 0.908 | 0.847 | 0.749 | 0.649 |
 | Label stacker + S2b; severity from S1f-think | 27B + 9B | stacked | 0.252 | 0.908 | 0.876 | 0.746 | 0.631 |
 | Ensemble v4 (frozen) | 27B | field-by-field | 0.252 | 0.908 | 0.852 | 0.751 | 0.647 |
-| Ensemble v5 (not frozen) | 27B + 9B | field-by-field | 0.252 | 0.908 | 0.871 | 0.751 | 0.646 |
+| Ensemble v5 (frozen) | 27B + 9B | field-by-field | 0.252 | 0.908 | 0.871 | 0.751 | 0.646 |
 | Policy judge, no hints (ST3 only) | Qwen3.8-27B-FP8 | thinking on | – | – | – | – | 0.619 |
 | Policy judge + v4 hints (ST3 only, frozen) | Qwen3.8-27B-FP8 | thinking on | – | – | – | – | 0.668 |
 
@@ -94,6 +94,6 @@ Paths starting `rp/` are under `results_and_policies/` at the repo root.
 | Label stacker + S2b; severity from S1f-think | 27B + 9B | stacked | `runs/stack/27b-s2b/dev.jsonl` | `runs/stack/27b-s2b/train_oof.jsonl` |
 | Ensemble v3 (frozen) | 27B | field-by-field | `runs/ens/27b-v3/dev.jsonl` | – |
 | Ensemble v4 (frozen) | 27B | field-by-field | `runs/ens/27b-v4/dev.jsonl` | `runs/ens/27b-v4/train.jsonl` |
-| Ensemble v5 (not frozen) | 27B + 9B | field-by-field | `runs/ens/27b-v5/dev.jsonl` | `runs/ens/27b-v5/train.jsonl` |
+| Ensemble v5 (frozen) | 27B + 9B | field-by-field | `runs/ens/27b-v5/dev.jsonl` | `runs/ens/27b-v5/train.jsonl` |
 | Policy judge, no hints (ST3 only) | Qwen3.8-27B-FP8 | thinking on | `runs/policy/qwen38-27b-policy/dev.jsonl` | `runs/policy/qwen38-27b-policy-train/train.jsonl` |
 | Policy judge + v4 hints (ST3 only, frozen) | Qwen3.8-27B-FP8 | thinking on | `runs/policy/qwen38-27b-policy-hints/dev.jsonl` | `runs/policy/qwen38-27b-policy-hints-train/train.jsonl` |
