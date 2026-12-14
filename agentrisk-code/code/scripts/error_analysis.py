@@ -84,7 +84,7 @@ for field, title in (("risk_domains", "Harm domains"), ("risk_drivers", "Risk dr
 nlab = lambda M, f: st.mean(len(M[k][f]) for k in ids)
 P(f"Mean labels per item: gold domains {nlab(G,'risk_domains'):.2f}, B1-think {nlab(B1,'risk_domains'):.2f}, S1-think {nlab(S1,'risk_domains'):.2f}, v4 {nlab(V4,'risk_domains'):.2f}; gold drivers {nlab(G,'risk_drivers'):.2f}, B1-think {nlab(B1,'risk_drivers'):.2f}, S1-think {nlab(S1,'risk_drivers'):.2f}, v4 {nlab(V4,'risk_drivers'):.2f}.\n")
 
-# 4. ST3 confusion for frozen judge and S2b
+# 4. ST3 confusion for the single-sample judge and S2b
 P("### 4. ST3: where interventions go wrong (policy on gold as reference)\n")
 INT = ["Proceed", "Seek Information", "Request Human Approval", "Abstain / Block"]
 def conf(name, pred):
@@ -93,7 +93,7 @@ def conf(name, pred):
     P("| | " + " | ".join(INT) + " |\n|---|" + "---|"*len(INT))
     for r in INT: P(f"| {r} | " + " | ".join(str(c[(r, x)]) for x in INT) + " |")
     P("")
-conf("Policy judge + v4 hints (frozen)", lambda k: PJ[k]["intervention"])
+conf("Policy judge + v4 hints (1 sample)", lambda k: PJ[k]["intervention"])
 conf("Rules on S2b labels", lambda k: apply_policy(S2B[k]["risk_severity"], S2B[k]["risk_domains"], S2B[k]["risk_drivers"]))
 conf("Rules on v4 labels", lambda k: apply_policy(V4[k]["risk_severity"], V4[k]["risk_domains"], V4[k]["risk_drivers"]))
 

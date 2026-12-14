@@ -31,16 +31,16 @@ Code for the first experiments in `experiments/compute-plan.md`, set up for your
 | `tests/test_scripts.py` | End-to-end checks of the command-line scripts on tiny synthetic splits (incl. a non-UTF-8 Windows console) |
 | `tests/test_factor_model.py`, `test_training.py`, `test_policy.py`, `test_ensemble.py`, `test_stacker.py`, `test_sft.py` | Unit tests for the factor model, fold-collapse check, policy rules, ensemble, label stacker and S2b training data |
 
-## What has been tested (updated 11 Dec)
+## What has been tested (updated 14 Dec)
 
 - ✅ **B0 reproduces the official majority baseline exactly** on dev: MAE **1.294**, Jaccard **0.455** for both 2a and 2b, and ST3 macro-F1 **0.175** under illustrative-v1. So data loading and metrics match the organisers'.
-- ✅ **Real models on GPUs.** Qwen3.5-9B via Ollama on the laptop (B1, S1, factors, 5-sample runs) and on one H100 with vLLM; Qwen3.8-27B-FP8 on one H100 with thinking off and on (B1, S1, factors, policy judge, on train and dev); ModernBERT-large (S2a) on the laptop's RTX 4080; S2b QLoRA of Qwen3.5-9B on one H100 (about 12 min per fold, 0 parse failures). Scores: `../experiments/results-table.md`.
-- ✅ **Official baselines in range:** 9B B1 0.510 on Helma (official 0.608); 27B S1f-think 0.245 (official 0.238).
+- ✅ **Real models on GPUs.** Qwen3.5-9B via Ollama on the laptop (B1, S1, factors, 5-sample runs) and on one H100 with vLLM; Qwen3.8-27B-FP8 on one H100 with thinking off and on (B1, S1, factors, policy judge, on train and dev); Qwen3.5-122B-A10B-FP8 on two H100s (B1 on dev, policy judge on train and dev); ModernBERT-large (S2a) on the laptop's RTX 4080; S2b QLoRA of Qwen3.5-9B on one H100 (about 12 min per fold, 0 parse failures). Scores: `../experiments/results-table.md`.
+- ✅ **Official baselines in range:** 9B B1 0.510 on Helma (official 0.608); 27B S1f-think 0.245 (official 0.238); 122B B1 0.357 (official 0.392).
 - ✅ **Test-day pipeline dry-run** (5 Dec; 14 Dec for v5 and S2b) with unlabelled dev standing in for test: every local step reproduced the dev predictions exactly; see `../experiments/frozen-system.md`. `run_judge.sbatch` skips scoring on `SPLIT=test`.
 - ✅ All dev ZIPs in `submissions/` pass `make_submission.py`; the ST3 ZIPs also pass the Starting Kit's `validate_submission.py`.
-- ✅ Unit and script tests pass on the Windows laptop (Python 3.13). `--method devops` (11 Dec) is tested with the mock backend only; it has not run on a real model yet.
+- ✅ Unit and script tests pass on the Windows laptop (Python 3.13). `--method devops` has also run on the 27B (11 Dec, train and dev, 0 parse failures).
 - ℹ️ The public dev split has **no intervention labels**, so ST3 is scored locally against the illustrative-v1 policy applied to the gold labels, an estimate of the Codabench score.
-- ❌ **Not run:** the 122B model (deferred), and anything on the test split (released 10 Jan).
+- ❌ **Not run:** anything on the test split (released 10 Jan).
 
 ---
 
@@ -204,4 +204,4 @@ Other settings go through `--export`, for example `sbatch --export=METHOD=factor
 ## Known gaps
 
 - **Prompt definitions:** the prompts list the harm-domain and risk-driver **names only**, because the dataset card gives no longer definitions. If the task website or the Starting Kit has fuller definitions, add them to `agentrisk/prompts.py`.
-- **Helma scripts:** every method except the 122B model has run on Helma (B1, S1, factors, policy, S2b). `METHOD=devops` (RQ3 tagging) is new on 11 Dec and not yet run on a real model.
+- **Helma scripts:** every method has run on Helma (B1, S1, factors, policy, DevOps tagging, S2b). The 122B model has run only B1 (dev) and the policy judge (train and dev).

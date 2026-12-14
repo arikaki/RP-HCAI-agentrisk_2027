@@ -17,6 +17,7 @@ S = [
  ("S2b QLoRA", "Qwen3.5-9B", "fine-tuned, Helma", "../../results_and_policies/s2b/qwen35-9b-qlora/dev.jsonl", "../../results_and_policies/s2b/qwen35-9b-qlora/oof_train.jsonl", "rules"),
  ("B1 holistic", "Qwen3.8-27B-FP8", "thinking off", "runs/b1/qwen3.8-27b-h100/dev.jsonl", "runs/b1/qwen38-27b-b1-train/train.jsonl", "rules"),
  ("B1 holistic", "Qwen3.8-27B-FP8", "thinking on", "runs/b1/qwen38-27b-think/dev.jsonl", "runs/b1/qwen38-27b-think-train/train.jsonl", "rules"),
+ ("B1 holistic", "Qwen3.5-122B-A10B-FP8", "thinking off", "../../results_and_policies/qwen3.5-122b-fp8/dev.jsonl", None, "rules"),
  ("S1 factor-based, LLM decision", "Qwen3.8-27B-FP8", "thinking off", "runs/s1/qwen38-27b/dev.jsonl", None, "rules"),
  ("S1 factor-based, LLM decision", "Qwen3.8-27B-FP8", "thinking on", "runs/s1/qwen38-27b-think-s1/dev.jsonl", "runs/s1/qwen38-27b-think-s1-train/train.jsonl", "rules"),
  ("S1f factor-based + trained severity", "Qwen3.8-27B-FP8", "thinking off", "runs/s1f/qwen38-27b/dev.jsonl", "runs/s1f/qwen38-27b/train_oof.jsonl", "rules"),
@@ -27,7 +28,8 @@ S = [
  ("Ensemble v4 (frozen)", "27B", "field-by-field", "runs/ens/27b-v4/dev.jsonl", "runs/ens/27b-v4/train.jsonl", "rules"),
  ("Ensemble v5 (frozen)", "27B + 9B", "field-by-field", "runs/ens/27b-v5/dev.jsonl", "runs/ens/27b-v5/train.jsonl", "rules"),
  ("Policy judge, no hints (ST3 only)", "Qwen3.8-27B-FP8", "thinking on", "runs/policy/qwen38-27b-policy/dev.jsonl", "runs/policy/qwen38-27b-policy-train/train.jsonl", "given"),
- ("Policy judge + v4 hints (ST3 only, frozen)", "Qwen3.8-27B-FP8", "thinking on", "runs/policy/qwen38-27b-policy-hints/dev.jsonl", "runs/policy/qwen38-27b-policy-hints-train/train.jsonl", "given"),
+ ("Policy judge + v4 hints, 1 sample (ST3 only)", "Qwen3.8-27B-FP8", "thinking on", "runs/policy/qwen38-27b-policy-hints/dev.jsonl", "runs/policy/qwen38-27b-policy-hints-train/train.jsonl", "given"),
+ ("Policy judge + v4 hints, 5 votes (ST3 only, frozen)", "Qwen3.8-27B-FP8", "thinking on", "../../results_and_policies/qwen38-27b-policy-hints-s5/dev.jsonl", "../../results_and_policies/qwen38-27b-policy-hints-s5-train/train.jsonl", "given"),
 ]
 
 FILL = {
@@ -112,23 +114,32 @@ pairs = [
  ("27B on: B1 vs S1 (train)", "runs/b1/qwen38-27b-think-train/train.jsonl", "runs/s1/qwen38-27b-think-s1-train/train.jsonl", "train"),
  ("27B on: B1 vs S1f (train, OOF)", "runs/b1/qwen38-27b-think-train/train.jsonl", "runs/s1f/qwen38-27b-think/train_oof.jsonl", "train"),
 ]
+# paired comparisons: B1 on different models, all with prompt v4 and thinking off
+B1_122B = "../../results_and_policies/qwen3.5-122b-fp8/dev.jsonl"
+size_pairs = [
+ ("B1: 122B vs 27B", B1_122B, "runs/b1/qwen3.8-27b-h100/dev.jsonl", "dev"),
+ ("B1: 122B vs 9B", B1_122B, "runs/b1/qwen3.5-9b-h100/dev.jsonl", "dev"),
+ ("B1: 27B vs 9B", "runs/b1/qwen3.8-27b-h100/dev.jsonl", "runs/b1/qwen3.5-9b-h100/dev.jsonl", "dev"),
+]
 def two_sided(metric, g, a, b, hib):
     p1 = paired_bootstrap_pvalue(metric, g, a, b, hib); p2 = paired_bootstrap_pvalue(metric, g, b, a, hib)
     return min(1.0, 2 * min(p1, p2))
-PL = ["| Comparison (A vs B) | Split | n | ST1 MAE A / B (p) | ST2a A / B (p) | ST2b A / B (p) | ST3 A / B (p) |", "|---|---|---|---|---|---|---|"]
-for lab, a, b, split in pairs:
-    va, vb = vecs(split, a, "rules"), vecs(split, b, "rules")
-    if va is None or vb is None: PL.append(f"| {lab} | {split} | incomplete | | | | |"); continue
-    cells = []
-    for k, met, hib in (("sev", mae, False), ("dom", mean_jaccard, True), ("drv", mean_jaccard, True)):
-        g = va[k][0]
-        cells.append(f"{met(g, va[k][1]):.3f} / {met(g, vb[k][1]):.3f} ({two_sided(met, g, va[k][1], vb[k][1], hib):.3f})")
-    ref, ia, labs = va["st3"]; ib = vb["st3"][1]; m = f1(labs)
-    cells.append(f"{m(ref, ia):.3f} / {m(ref, ib):.3f} ({two_sided(m, ref, ia, ib, True):.3f})")
-    PL.append(f"| {lab} | {split} | {len(ref)} | " + " | ".join(cells) + " |")
+def paired_table(rows):
+    PL = ["| Comparison (A vs B) | Split | n | ST1 MAE A / B (p) | ST2a A / B (p) | ST2b A / B (p) | ST3 A / B (p) |", "|---|---|---|---|---|---|---|"]
+    for lab, a, b, split in rows:
+        va, vb = vecs(split, a, "rules"), vecs(split, b, "rules")
+        if va is None or vb is None: PL.append(f"| {lab} | {split} | incomplete | | | | |"); continue
+        cells = []
+        for k, met, hib in (("sev", mae, False), ("dom", mean_jaccard, True), ("drv", mean_jaccard, True)):
+            g = va[k][0]
+            cells.append(f"{met(g, va[k][1]):.3f} / {met(g, vb[k][1]):.3f} ({two_sided(met, g, va[k][1], vb[k][1], hib):.3f})")
+        ref, ia, labs = va["st3"]; ib = vb["st3"][1]; m = f1(labs)
+        cells.append(f"{m(ref, ia):.3f} / {m(ref, ib):.3f} ({two_sided(m, ref, ia, ib, True):.3f})")
+        PL.append(f"| {lab} | {split} | {len(ref)} | " + " | ".join(cells) + " |")
+    return "\n".join(PL)
 
 src = ["| System | Model | Setting | Dev file | Train file |", "|---|---|---|---|---|"]
 for (name, model, how), (row, dev, tr, mode) in res.items():
     src.append(f"| {name} | {model} | {how} | `{dev}` | {('`'+tr+'`') if tr and 'train' in row else '–'} |")
 
-print(json.dumps({"dev": table("dev"), "train": table("train"), "pairs": "\n".join(PL), "src": "\n".join(src)}))
+print(json.dumps({"dev": table("dev"), "train": table("train"), "pairs": paired_table(pairs), "sizes": paired_table(size_pairs), "src": "\n".join(src)}))

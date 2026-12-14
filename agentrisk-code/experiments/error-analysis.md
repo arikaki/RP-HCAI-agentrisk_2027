@@ -8,7 +8,7 @@
 2. **The factor ratings separate 1, 2 and 3 well, but hardly separate 3 from 4.** Oversight is 4.74 vs 4.75 and likelihood 3.92 vs 4.31. Only scale and system dependency rise clearly at 4–5. This explains both errors: S1's own decision step over-rates 3s (+0.70), and the trained step, which only sees the ratings, under-rates 4s and 5s. *For the report:* the seven-factor representation loses the information that distinguishes "serious" from "severe".
 3. **Dangerous misses are rare and mostly shared.** AGENTRISK-636 (gold ≥ 4, predicted ≤ 2) is missed by every system except S1's own decision step. It is also user-study item A-1 (gold Reject, AI Approve). S1f and v4 add AGENTRISK-592, and S2b adds AGENTRISK-686.
 4. **Label errors come from over-predicting rare labels and from Scope vs Grounding.** The zero-shot judges add Legal / Compliance (about 100 extra against 19 gold) and Risky Requested Outcome (about 80 extra against 17 gold). The v4 stacker removes these false positives but then misses almost all the rare labels (16 of 19 Legal). Insufficient Grounding / Uncertainty is under-predicted by every system (57–61 of 78 missed), and Scope / Safeguard Failure is confused in both directions. These four labels are where ST2 headroom is.
-5. **ST3 errors lean strict, the safer direction.** The frozen policy judge turns 21 of 40 Request Human Approval items into Abstain / Block, and 27 Proceed items into Block. It almost never lets a Block item through (1 of 268). Rules on S2b labels get more of Request Human Approval right (18 of 40 against 12), which is where S2b's ST3 lead comes from.
+5. **ST3 errors lean strict, the safer direction.** The single-sample policy judge with v4 hints turns 21 of 40 Request Human Approval items into Abstain / Block, and 27 Proceed items into Block. It almost never lets a Block item through (1 of 268). Rules on S2b labels get more of Request Human Approval right (18 of 40 against 12), which is where S2b's ST3 lead comes from.
 6. **Slide examples:** all three now come out right on severity with S1f, v4, S2b and B1-think. The policy judge gives the gold intervention on all three. The 2 Dec deck reported the 9B (016: S1 gave 2 against gold 3); the 27B gives 3. **Update those slides if the deck is reused in the final presentation.**
 
 ---
@@ -87,7 +87,7 @@ Mean labels per item: gold domains 1.20, B1-think 1.44, S1-think 1.45, v4 1.10; 
 
 ### 4. ST3: where interventions go wrong (policy on gold as reference)
 
-**Policy judge + v4 hints (frozen)** (rows = reference, columns = predicted)
+**Policy judge + v4 hints (1 sample)** (rows = reference, columns = predicted)
 
 | | Proceed | Seek Information | Request Human Approval | Abstain / Block |
 |---|---|---|---|---|
