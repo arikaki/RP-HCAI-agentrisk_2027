@@ -82,7 +82,7 @@ v5 is primary for ST2a because it is better on train. For ST2b, v4 and v5 are be
 | Policy under severity uncertainty (Option 2): each severity level weighted by S1f's probabilities, decision rule chosen on train (`scripts/policy_uncertainty.py`) | 0.689 for the chosen rule, 0.644 under nested CV | 0.555 | The train gain came from choosing among 20 rules: under nested CV it is below the plain rules (0.647) |
 | Policy judge on Qwen3.5-122B-A10B-FP8, 5 votes, v4 hints | 0.622 | 0.694 | Lower than the 27B with 5 votes on train |
 | Judge, but keeping the hint where the judge added Privacy (`hint-overrides.md`) | 0.678 | 0.740 | Found after looking at both splits; not significant |
-| Answering uncertain items with Request Human Approval (`escalation.md`) | 0.672 at best | 0.766 at best | Lowers train for both S2b and the judge. Figures are for S2b |
+| Answering uncertain items with Request Human Approval (`escalation.md`) | 0.664 at best | 0.788 at best | Lowers train for both S2b and the judge. Figures are for S2b |
 | S2b for severity | MAE 0.261 | MAE 0.210 | S1f is better on train (0.252) |
 | Stacker with S2b for drivers | 0.746 | – | Level with the stacker without S2b (0.749) |
 | Stacker, first label only (v4) | Domains 0.816, drivers 0.674 | – | Lower than the stacker as given on train |

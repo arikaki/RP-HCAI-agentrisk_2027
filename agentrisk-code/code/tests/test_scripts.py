@@ -252,7 +252,9 @@ def test_escalation_fixes_thresholds_on_train_and_flags_dev():
     conf_dev = [{"example_id": "X-1", "risk_severity": 1, "severity_probs": [0.95, 0.05, 0, 0, 0]},
                 {"example_id": "X-2", "risk_severity": 1, "severity_probs": [0.9, 0.1, 0, 0, 0]}]
     second_dev = [{"example_id": "X-1", "risk_severity": 1}, {"example_id": "X-2", "risk_severity": 3}]
-    st3a_dev = [{"example_id": "X-1", "intervention": "proceed"}, {"example_id": "X-2", "intervention": 1}]
+    st3a_dev = [{"example_id": "X-1", "intervention": "proceed",
+                 "intervention_votes": {"Proceed": 3, "Abstain / Block": 2}},
+                {"example_id": "X-2", "intervention": 1, "intervention_votes": {"Proceed": 5}}]
     st3b_dev = GOLD  # labels: the policy is applied to them
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -275,6 +277,9 @@ def test_escalation_fixes_thresholds_on_train_and_flags_dev():
         rows = {r["example_id"]: r for r in map(json.loads, (tmp / "out" / "dev.jsonl").read_text().splitlines())}
         assert "s1f1-b1ge2" in rows["X-2"]["triggers"] and "st3-differ" in rows["X-2"]["triggers"]
         assert "s1f1-b1ge2" not in rows["X-1"]["triggers"] and "st3-differ" not in rows["X-1"]["triggers"]
+        # Only X-1 has split votes; the unions fire when either part does.
+        assert "votes-split" in rows["X-1"]["triggers"] and "votes-split" not in rows["X-2"]["triggers"]
+        assert all("st3-differ+votes-split" in r["triggers"] for r in rows.values())
         plain_low_conf = [t for r in rows.values() for t in r["triggers"] if t.startswith("low-conf") and "+" not in t]
         assert plain_low_conf == []  # dev confidences 0.95 and 0.9 are above every train threshold
         report = (tmp / "out" / "report.md").read_text(encoding="utf-8")

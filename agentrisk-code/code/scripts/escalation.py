@@ -8,7 +8,9 @@ train and then checked on dev, without changes:
   s1f1-b1ge2   S1f predicts severity 1 while B1 predicts 2 or more
   sev-differ   S1f and B1 predict different severities
   st3-differ   the first two --st3 systems choose different interventions
-  low-conf@20%+s1f1-b1ge2, s1f1-b1ge2+st3-differ   either of the two
+  votes-split  an --st3 system that was sampled several times (rows with
+               intervention_votes) did not give the same intervention every time
+  a+b          either of the two (or three)
 
 For each trigger the script reports what review would catch:
   - Subtask 1: dangerous misses (gold severity 3+ predicted as 1), large errors
@@ -56,7 +58,7 @@ APPROVAL = "Request Human Approval"
 DANGER_MIN_GOLD = 3  # a dangerous miss: gold severity 3+ predicted as 1
 LARGE_ERROR = 2
 
-Item = dict  # example_id, gold, sev, conf, second, ref, st3 {name: intervention}
+Item = dict  # example_id, gold, sev, conf, second, ref, st3 {name: intervention}, split
 Trigger = Callable[[Item], bool]
 
 
@@ -92,7 +94,8 @@ def load_items(args, split: str, data_dir: str) -> list[Item]:
             raise SystemExit(f"{args.confidence[k]}: {eid} has no severity_probs")
         items.append({"example_id": eid, "gold": g["risk_severity"], "sev": int(conf[eid]["risk_severity"]),
                       "conf": max(probs), "second": int(second[eid]["risk_severity"]), "ref": ref,
-                      "st3": {name: intervention(rows[eid]) for name, rows in st3.items()}})
+                      "st3": {name: intervention(rows[eid]) for name, rows in st3.items()},
+                      "split": any(len(rows[eid].get("intervention_votes", {})) > 1 for rows in st3.values())})
     return items
 
 
@@ -102,21 +105,24 @@ def confidence_thresholds(train: list[Item], fractions=FRACTIONS) -> dict[float,
     return {f: confs[min(round(f * len(confs)), len(confs) - 1)] for f in fractions}
 
 
-def make_triggers(thresholds: dict[float, float], st3_names: list[str]) -> dict[str, Trigger]:
+def make_triggers(thresholds: dict[float, float], st3_names: list[str], has_votes: bool = False) -> dict[str, Trigger]:
     triggers: dict[str, Trigger] = {}
     for f, t in thresholds.items():
         triggers[f"low-conf@{int(f * 100)}%"] = lambda it, t=t: it["conf"] < t
     triggers["s1f1-b1ge2"] = lambda it: it["sev"] == 1 and it["second"] >= 2
     triggers["sev-differ"] = lambda it: it["sev"] != it["second"]
+    unions = [(f"low-conf@{int(UNION_FRACTION * 100)}%", "s1f1-b1ge2")] if UNION_FRACTION in thresholds else []
     if len(st3_names) >= 2:
         a, b = st3_names[:2]
         triggers["st3-differ"] = lambda it: it["st3"][a] != it["st3"][b]
-        triggers["s1f1-b1ge2+st3-differ"] = (
-            lambda it: (it["sev"] == 1 and it["second"] >= 2) or it["st3"][a] != it["st3"][b])
-    if UNION_FRACTION in thresholds:
-        t = thresholds[UNION_FRACTION]
-        triggers[f"low-conf@{int(UNION_FRACTION * 100)}%+s1f1-b1ge2"] = (
-            lambda it: it["conf"] < t or (it["sev"] == 1 and it["second"] >= 2))
+        unions.append(("s1f1-b1ge2", "st3-differ"))
+    if has_votes:
+        triggers["votes-split"] = lambda it: it["split"]
+        if "st3-differ" in triggers:
+            unions += [("st3-differ", "votes-split"), ("s1f1-b1ge2", "st3-differ", "votes-split")]
+    single = dict(triggers)
+    for parts in unions:
+        triggers["+".join(parts)] = lambda it, parts=parts: any(single[p](it) for p in parts)
     return triggers
 
 
@@ -220,7 +226,8 @@ def main() -> None:
     items = {s: load_items(args, s, args.data_dir) for s in SPLITS}
     thresholds = confidence_thresholds(items["train"])
     st3_names = [name for name, *_ in args.st3]
-    triggers = make_triggers(thresholds, st3_names)
+    has_votes = any(it["split"] for rows in items.values() for it in rows)
+    triggers = make_triggers(thresholds, st3_names, has_votes)
     results = {s: evaluate(items[s], triggers, st3_names) for s in SPLITS}
 
     lines = ["### Subtask 1", ""] + st1_table(results)
