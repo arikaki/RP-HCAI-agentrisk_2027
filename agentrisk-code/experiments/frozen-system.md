@@ -237,4 +237,5 @@ Both used dev standing in for test, with its labels removed and each model's sav
 
 - **14 Dec 2026, laptop:** steps 2 and 4 as above. v3, v4, v5, both stackers and S1f matched their saved dev predictions on all 143 items. The v5 and S2b ST3 ZIPs matched the ones in `submissions/`, and both ST3 ZIPs passed the Starting Kit's validator.
 - **12 Dec 2026, Helma:** S2b on dev from the saved adapters gave the same file as the training run.
-- **5 Dec 2026:** the judge methods ran on the unlabelled split against the mock backend. The 5-vote judge has run on train and dev on Helma, but not on an unlabelled split.
+- **5 Dec 2026:** the judge methods ran on the unlabelled split against the mock backend. The 5-vote judge has run on train and dev on Helma.
+- **15 Dec 2026, laptop (mock backend):** the 5-vote policy judge (`--n-samples 5 --temperature 0.6`, v4 dev hints) on dev with labels removed and saved as `test`: 715 answers, 0 parse failures, `run_policy.py --interventions-from` built the ST3 ZIP, and the Starting Kit's `validate_submission.py` reported it valid (143 IDs, each once).
